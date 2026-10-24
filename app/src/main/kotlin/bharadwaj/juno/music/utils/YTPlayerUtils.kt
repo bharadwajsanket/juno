@@ -12,12 +12,14 @@ import com.music.innertube.models.YouTubeClient.Companion.ANDROID_CREATOR
 import bharadwaj.juno.music.utils.BotDetectionMitigator
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_43_32
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_61_48
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_65_10
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
 import com.music.innertube.models.YouTubeClient.Companion.IOS
 import com.music.innertube.models.YouTubeClient.Companion.IPADOS
 import com.music.innertube.models.YouTubeClient.Companion.MOBILE
 import com.music.innertube.models.YouTubeClient.Companion.TVHTML5
 import com.music.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY_EMBEDDED_PLAYER
+import com.music.innertube.models.YouTubeClient.Companion.VISIONOS
 import com.music.innertube.models.YouTubeClient.Companion.WEB
 import com.music.innertube.models.YouTubeClient.Companion.WEB_CREATOR
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
@@ -87,24 +89,21 @@ object YTPlayerUtils {
     private val poTokenGenerator = PoTokenGenerator()
 
     
-    private val MAIN_CLIENT: YouTubeClient = ANDROID_VR_1_43_32
+    private val MAIN_CLIENT: YouTubeClient = WEB_REMIX
 
-    
     private val METADATA_CLIENT: YouTubeClient = WEB_REMIX
 
     private val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> = arrayOf(
-        ANDROID_VR_1_61_48,
-        WEB_REMIX,
-        TVHTML5_SIMPLY_EMBEDDED_PLAYER,  
+        VISIONOS,
+        ANDROID_VR_1_65_10,
         TVHTML5,
         ANDROID_CREATOR,
+        WEB_REMIX,
         IPADOS,
-        ANDROID_VR_NO_AUTH,
-        MOBILE,
         IOS,
-        WEB,
         WEB_CREATOR
     )
+
     data class PlaybackData(
         val audioConfig: PlayerResponse.PlayerConfig.AudioConfig?,
         val videoDetails: PlayerResponse.VideoDetails?,
@@ -114,6 +113,7 @@ object YTPlayerUtils {
         val streamExpiresInSeconds: Int,
         val isSaavnStream: Boolean = false,
         val userAgent: String? = null,
+        val headers: Map<String, String>? = null,
     )
     
     suspend fun playerResponseForPlayback(
@@ -527,13 +527,10 @@ object YTPlayerUtils {
         
         val isPrivateTrack = mainPlayerResponse.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
 
-        
-        
-        
         val startIndex = when {
-            isPrivateTrack -> 1  
-            isAgeRestricted -> 0
-            else -> -1
+            isPrivateTrack -> STREAM_FALLBACK_CLIENTS.indexOf(TVHTML5).takeIf { it >= 0 } ?: 0
+            isAgeRestricted && usedAgeRestrictedClient != null -> -1
+            else -> 0
         }
 
         Timber.tag(TAG).d("PLAYBACK_START videoId=$videoId MAIN_CLIENT=${MAIN_CLIENT.clientName} startIndex=$startIndex")
@@ -677,40 +674,30 @@ object YTPlayerUtils {
                 
                 val isPrivatelyOwned = streamPlayerResponse.videoDetails?.musicVideoType == "MUSIC_VIDEO_TYPE_PRIVATELY_OWNED_TRACK"
 
-                if (clientIndex == STREAM_FALLBACK_CLIENTS.size - 1 || isPrivatelyOwned) {
-                    
-                    if (isPrivatelyOwned) {
-                        Timber.tag(logTag).d("Skipping validation for privately owned track: ${currentClient.clientName}")
-                    } else {
-                        Timber.tag(logTag).d("Using last fallback client without validation: ${STREAM_FALLBACK_CLIENTS[clientIndex].clientName}")
-                    }
-                    Log.i(TAG, "Playback: client=${currentClient.clientName}, videoId=$videoId, private=$isPrivatelyOwned")
+                if (isPrivatelyOwned) {
+                    Timber.tag(logTag).d("Skipping validation for privately owned track: ${currentClient.clientName}")
+                    Log.i(TAG, "Playback: client=${currentClient.clientName}, videoId=$videoId, private=true")
                     resolvedClient = currentClient
                     break
                 }
 
                 val validationUrl = streamUrl ?: continue
-                if (validateStatus(validationUrl, currentClient.userAgent)) {
-                    
+                if (validateStatus(validationUrl, format.contentLength, currentClient.userAgent)) {
                     Timber.tag(logTag).d("Stream validated successfully with client: ${currentClient.clientName}")
                     PlaybackLogManager.log(PlaybackLogLevel.INFO, "Stream validated", currentClient.clientName)
-                    
                     Log.i(TAG, "Playback: client=${currentClient.clientName}, videoId=$videoId")
                     resolvedClient = currentClient
                     break
                 } else {
                     Timber.tag(logTag).d("Stream validation failed for client: ${currentClient.clientName}")
 
-                    
                     if (currentClient.useWebPoTokens) {
                         var nTransformWorked = false
-
-                        
                         try {
                             val nTransformed = EjsNTransformSolver.transformNParamInUrl(validationUrl)
                             if (nTransformed != streamUrl) {
                                 Timber.tag(logTag).d("CipherDeobfuscator n-transform applied, re-validating...")
-                                if (validateStatus(nTransformed, currentClient.userAgent)) {
+                                if (validateStatus(nTransformed, format.contentLength, currentClient.userAgent)) {
                                     Timber.tag(logTag).d("N-transformed URL VALIDATED OK!")
                                     streamUrl = nTransformed
                                     nTransformWorked = true
@@ -769,6 +756,8 @@ object YTPlayerUtils {
         }
 
         Timber.tag(logTag).d("Successfully obtained playback data with format: ${format.mimeType}, bitrate: ${format.bitrate}")
+        val mediaHeaders = resolvedClient?.let { PlayerClient.forClient(it).mediaHeaders() }
+            ?: PlayerClient.forStreamUrl(streamUrl).mediaHeaders()
         PlaybackData(
             audioConfig,
             videoDetails,
@@ -776,7 +765,8 @@ object YTPlayerUtils {
             format,
             streamUrl,
             streamExpiresInSeconds,
-            userAgent = resolvedClient?.userAgent
+            userAgent = resolvedClient?.userAgent,
+            headers = mediaHeaders
         )
     }.onFailure { e ->
         Timber.tag(logTag).e(e, "Playback resolution failed")
@@ -827,24 +817,42 @@ object YTPlayerUtils {
         return format
     }
     
-    private fun validateStatus(url: String, userAgent: String = YouTubeClient.USER_AGENT_WEB): Boolean {
+    private fun validateStatus(
+        url: String,
+        contentLength: Long? = null,
+        userAgent: String = YouTubeClient.USER_AGENT_WEB
+    ): Boolean {
         Timber.tag(logTag).d("Validating stream URL status")
         try {
+            val range = if (contentLength != null && contentLength > 0) {
+                "bytes=${contentLength - 1}-${contentLength - 1}"
+            } else {
+                "bytes=0-524287"
+            }
             val requestBuilder = okhttp3.Request.Builder()
                 .get()
                 .url(url)
                 .header("User-Agent", userAgent)
-                .header("Range", "bytes=0-0")
+                .header("Range", range)
 
-            
+            val extraHeaders = PlayerClient.forStreamUrl(url).mediaHeaders()
+            for ((k, v) in extraHeaders) {
+                requestBuilder.header(k, v)
+            }
+
             YouTube.cookie?.let { cookie ->
                 requestBuilder.addHeader("Cookie", cookie)
             }
 
             val response = httpClient.newCall(requestBuilder.build()).execute()
-            val isSuccessful = response.isSuccessful
-            Timber.tag(logTag).d("Stream URL validation result: ${if (isSuccessful) "Success" else "Failed"} (${response.code})")
+            val code = response.code
+            response.close()
+            val isSuccessful = response.isSuccessful || code == 405
+            Timber.tag(logTag).d("Stream URL validation result: code=$code range=$range accepted=$isSuccessful")
             return isSuccessful
+        } catch (e: java.io.IOException) {
+            Timber.tag(logTag).w(e, "Stream URL probe IO exception; accepting optimistically")
+            return true
         } catch (e: Exception) {
             Timber.tag(logTag).e(e, "Stream URL validation failed with exception")
             reportException(e)

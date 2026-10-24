@@ -4,8 +4,6 @@
 
 ### A premium music player for Android. Local-first. Distraction-free.
 
-🔴 **YouTube Playback Temporarily Unavailable — Investigation Ongoing**
-
 <p>
   <em>Built for people who still care about how music feels.</em>
 </p>
@@ -23,49 +21,6 @@
 [Overview](#overview) · [What's New](#whats-new-in-v654---nature-reborn) · [Features](#features) · [Architecture](#architecture) · [Tech Stack](#tech-stack) · [Build](#build-instructions) · [Contributing](#contributing) · [License](#license)
 
 </div>
-
-<br>
-
----
-
-> [!WARNING]
-> ## ⚠️ JUNO PLAYBACK CURRENTLY UNAVAILABLE
->
-> **JUNO is temporarily unable to play YouTube-sourced music.**
->
-> We are currently investigating a playback compatibility issue in the YouTube/Innertube
-> extraction layer. This issue is **not specific to JUNO 6.5.4** — the same playback
-> failure is also reproducible on the previously working **v5.5.4** release.
->
-> ### What is affected?
-> - ▶️ YouTube-sourced music playback
-> - 🎵 Streaming from YouTube
-> - ⏱️ Playback may remain at `0:00`
-> - ❌ `Playback failed — Video unavailable`
-> - ❌ `IO_UNSPECIFIED (2000)`
->
-> ### What is NOT necessarily affected?
-> - Your local music library
-> - Playlists and library data
-> - UI and navigation
-> - Lyrics and other non-streaming features
-> - Downloaded/local media playback
->
-> **You do not need to reinstall JUNO or change your device settings.**
-> If you are seeing the playback error, it is a known issue currently under investigation.
->
-> We will update this notice when playback compatibility is restored.
-
-### 🛠️ Current Status
-
-**Status:** 🔴 Investigating  
-**Affected:** YouTube/Innertube streaming  
-**JUNO versions tested:** v6.5.4 and previously working v5.5.4  
-**Last verified:** August 19, 2026
-
-Our diagnostics show that some YouTube InnerTube clients still return playable
-formats while others return `UNPLAYABLE` / `Video unavailable`. We are
-investigating the client/extraction compatibility path.
 
 <br>
 

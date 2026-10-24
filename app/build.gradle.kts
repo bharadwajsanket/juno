@@ -104,10 +104,13 @@ android {
                 val properties = Properties()
                 properties.load(keystorePropertiesFile.inputStream())
                 val storePath = properties.getProperty("storeFile") ?: "app/keystore/juno-release.keystore"
-                storeFile = rootProject.file(storePath)
-                storePassword = properties.getProperty("storePassword")
-                keyAlias = properties.getProperty("keyAlias") ?: "juno"
-                keyPassword = properties.getProperty("keyPassword")
+                val resolvedStoreFile = rootProject.file(storePath)
+                if (resolvedStoreFile.exists()) {
+                    storeFile = resolvedStoreFile
+                    storePassword = properties.getProperty("storePassword")
+                    keyAlias = properties.getProperty("keyAlias") ?: "juno"
+                    keyPassword = properties.getProperty("keyPassword")
+                }
             }
         }
         getByName("debug") {
@@ -124,7 +127,7 @@ android {
             isShrinkResources = true
             isCrunchPngs = false
             isDebuggable = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -144,7 +147,7 @@ android {
         }
         create("beta") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
             isMinifyEnabled = false
             isShrinkResources = false
             matchingFallbacks += listOf("release")

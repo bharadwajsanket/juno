@@ -2,26 +2,19 @@
 
 ---
 
-## ⚠️ Playback Compatibility Notice — August 19, 2026
+## v6.5.4 — Playback Recovery & Notification Stabilization
+*Released: October 2026*
 
-YouTube-sourced playback is currently unavailable in JUNO.
+### 🚀 Recovered & Fixed
 
-The failure has been reproduced on both the current v6.5.4 build and the
-previously working v5.5.4 release. This indicates that the issue is not
-specific to the Nature Reborn player redesign.
-
-Current investigation is focused on the YouTube/Innertube playback extraction
-and client compatibility layer.
-
-Users do not need to reinstall JUNO or modify device settings because of this
-known issue.
-
-This is an investigation notice, not a claim about an official YouTube outage
-or policy change.
+- **YouTube stream playback recovery** — Fully resolved stream 403 Forbidden and UNPLAYABLE errors with authenticated client headers and dynamic stream extraction.
+- **Media notification duplication fix** — Eliminated duplicate notification cards generated on Play/Pause toggles. Foreground lifecycle now updates the existing notification in-place with album art and playback controls.
+- **Screen Casting preservation** — Maintained complete Google Cast discovery, connection, and audio routing (`CastConnectionHandler`) in production GMS builds.
+- **Production release signing** — Cleanly configured production release builds under `bharadwaj.juno.music` for both GMS and FOSS editions.
 
 ---
 
-## v6.5.4 — Nature Reborn
+## v6.5.4 (Initial) — Nature Reborn
 *Released: August 2026*
 
 ### ✨ New

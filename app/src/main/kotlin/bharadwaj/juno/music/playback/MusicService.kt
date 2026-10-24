@@ -377,7 +377,7 @@ class MusicService :
     private var silenceSkipJob: Job? = null
 
     
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private val songUrlCache = java.util.concurrent.ConcurrentHashMap<String, ResolvedStream>()
 
     
     private val bypassCacheForQualityChange = mutableSetOf<String>()
@@ -455,32 +455,17 @@ class MusicService :
                     NotificationManager.IMPORTANCE_LOW
                 )
             )
-            val pending = PendingIntent.getActivity(
-                this,
-                0,
-                Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE
-            )
-            val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(getString(R.string.music_player))
-                .setContentText("")
-                .setSmallIcon(R.drawable.ic_launcher_nobg)  
-                .setContentIntent(pending)
-                .setOngoing(true)
-                .build()
-            startForeground(NOTIFICATION_ID, notification)
         } catch (e: Exception) {
-            Timber.tag(TAG).e(e, "Failed to create foreground notification")
+            Timber.tag(TAG).e(e, "Failed to create notification channel")
             reportException(e)
         }
 
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider(
-                this,
-                { NOTIFICATION_ID },
-                CHANNEL_ID,
-                R.string.music_player
-            )
+            DefaultMediaNotificationProvider.Builder(this)
+                .setNotificationId(NOTIFICATION_ID)
+                .setChannelId(CHANNEL_ID)
+                .setChannelName(R.string.music_player)
+                .build()
                 .apply {
                     setSmallIcon(R.drawable.ic_launcher_nobg)
                 },
@@ -2538,17 +2523,17 @@ class MusicService :
                 }
 
                 if (playerCache.isCached(mediaId, dataSpec.position, CHUNK_LENGTH)) {
-                    songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
+                    songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
                         scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-                        return@Factory dataSpec.withUri(it.first.toUri())
+                        return@Factory it.resolve(dataSpec)
                     }
                     Timber.tag(TAG).w("Ghost cache entry for $mediaId, re-fetching")
                     playerCache.removeResource(mediaId)
                 }
 
-                songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
+                songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
                     scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-                    return@Factory dataSpec.withUri(it.first.toUri())
+                    return@Factory it.resolve(dataSpec)
                 }
             } else {
                 Timber.tag("MusicService").i("BYPASSING CACHE for $mediaId due to quality change")
@@ -2634,12 +2619,10 @@ class MusicService :
                     Timber.tag("MusicService").d("Cleared bypass cache flag for $mediaId after fresh fetch")
                 }
 
-                val streamUrl = nonNullPlayback.streamUrl
-
-                songUrlCache[mediaId] =
-                    streamUrl to System.currentTimeMillis() + (nonNullPlayback.streamExpiresInSeconds * 1000L)
+                val resolvedStream = ResolvedStream.from(nonNullPlayback)
+                songUrlCache[mediaId] = resolvedStream
                 
-                return@Factory dataSpec.withUri(streamUrl.toUri())
+                return@Factory resolvedStream.resolve(dataSpec)
             }
         }
     }
@@ -2820,7 +2803,25 @@ class MusicService :
         
         player.release()
         discordUpdateJob?.cancel()
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.cancel(NOTIFICATION_ID)
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Failed to cancel notification on destroy")
+        }
         super.onDestroy()
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val player = session.player
+        val hasMedia = player.currentMediaItem != null
+        val shouldBeInForeground = startInForegroundRequired || (
+            hasMedia &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        )
+        super.onUpdateNotification(session, shouldBeInForeground)
     }
 
     override fun onBind(intent: Intent?) = super.onBind(intent) ?: binder
@@ -3185,8 +3186,8 @@ class MusicService :
                             knownDurationMs = dbSong?.song?.duration?.let { if (it > 0) it * 1000L else null }
                         )
 
-                        playbackData.getOrNull()?.streamUrl?.let { streamUrl ->
-                            songUrlCache[mediaId] = Pair(streamUrl, System.currentTimeMillis() + 1000 * 60 * 60)
+                        playbackData.getOrNull()?.let { nonNullData ->
+                            songUrlCache[mediaId] = ResolvedStream.from(nonNullData)
                             Timber.tag(TAG).d("Preloaded stream for $mediaId")
                         }
                     }
