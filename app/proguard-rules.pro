@@ -84,7 +84,7 @@
 -keep class com.my.kizzy.** { *; }
 -keep class com.dokar.quickjs.** { *; }
 -keep class bharadwaj.juno.core.archive.** { *; }
--dontwarn com.microsoft.onnxruntime.**
+-dontwarn ai.onnxruntime.**
 -dontwarn okhttp3.mockwebserver.**
 -dontwarn org.openjsse.javax.net.ssl.SSLSocket
 -dontwarn org.openjsse.net.ssl.OpenJSSE
