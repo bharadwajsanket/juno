@@ -28,3 +28,6 @@ release-artifacts/
 # OS files
 .DS_Store
 
+# QA screenshots & reports (local only)
+qa/
+

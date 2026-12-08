@@ -537,7 +537,7 @@ fun SongGridItem(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee().fillMaxWidth()
+            modifier = Modifier.fillMaxWidth()
         )
     },
     subtitle = {
@@ -1359,9 +1359,9 @@ fun ItemThumbnail(
             AsyncImage(
                 model = imageRequest,
                 contentDescription = null,
-                contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                contentScale = if (cropAlbumArt || thumbnailRatio == 1f) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .clip(shape)
             )
         }
@@ -1559,7 +1559,7 @@ fun PlaylistThumbnail(
             AsyncImage(
                 model = imageRequest,
                 contentDescription = null,
-                contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                contentScale = ContentScale.Crop,
                 placeholder = painterResource(R.drawable.ic_launcher_nobg),
                 error = painterResource(R.drawable.ic_launcher_nobg),
                 modifier = Modifier
@@ -1591,7 +1591,7 @@ fun PlaylistThumbnail(
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = null,
-                    contentScale = if (cropAlbumArt) ContentScale.Crop else ContentScale.Fit,
+                    contentScale = ContentScale.Crop,
                     placeholder = painterResource(R.drawable.ic_launcher_nobg),
                     error = painterResource(R.drawable.ic_launcher_nobg),
                     modifier = Modifier

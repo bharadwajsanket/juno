@@ -1027,12 +1027,6 @@ class MainActivity : ComponentActivity() {
                                 onItemClick = onNavItemClick,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(
-                                        start = FloatingToolbarHorizontalPadding,
-                                        end = FloatingToolbarHorizontalPadding,
-                                        bottom = bottomInset + FloatingToolbarBottomPadding,
-                                    )
-                                    .height(NavigationBarHeight)
                             )
                         }
                     } else {
