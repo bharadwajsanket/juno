@@ -18,6 +18,16 @@ dependencyResolutionManagement {
 
 rootProject.name = "JUNOMusic"
 include(":app")
+
+// Upstream BitChord shared engine (unmodified)
+include(":upstream:bitchord:shared")
+
+// JUNO modular core & engine adapters
+include(":core:model")
+include(":engine:lyrics")
+include(":engine:playback")
+
+// Legacy JUNO modules (retained during incremental migration)
 include(":canvas")
 include(":innertube")
 include(":kugou")
