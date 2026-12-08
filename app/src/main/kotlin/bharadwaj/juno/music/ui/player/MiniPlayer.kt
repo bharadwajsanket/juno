@@ -128,6 +128,9 @@ import bharadwaj.juno.music.models.MediaMetadata
 import bharadwaj.juno.music.playback.CastConnectionHandler
 import bharadwaj.juno.music.playback.PlayerConnection
 import bharadwaj.juno.music.ui.screens.settings.DarkMode
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
+import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
 import bharadwaj.juno.music.ui.theme.PlayerColorExtractor
 import bharadwaj.juno.music.utils.rememberEnumPreference
 import bharadwaj.juno.music.utils.rememberPreference
@@ -331,14 +334,17 @@ private fun NewMiniPlayer(
     val onSurfaceColor = if (isDynamicBackground) Color.White else MaterialTheme.colorScheme.onSurface
     val errorColor = MaterialTheme.colorScheme.error
 
+    val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() && LocalAppBackdrop.current != null
+    val miniPillShape = remember { RoundedCornerShape(percent = 50) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .wrapContentWidth(Alignment.CenterHorizontally)
-            .widthIn(max = 340.dp)
+            .widthIn(max = 420.dp)
             .height(MiniPlayerHeight)
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 18.dp)
             .let { baseModifier ->
                 if (swipeThumbnail) {
                     baseModifier.pointerInput(Unit) {
@@ -404,24 +410,40 @@ private fun NewMiniPlayer(
                 .then(if (isTabletLandscape) Modifier.width(480.dp).align(Alignment.Center) else Modifier.fillMaxWidth())
                 .height(MiniPlayerHeight)
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(30.dp),
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.25f),
-                    spotColor = Color.Black.copy(alpha = 0.40f)
-                )
-                .clip(RoundedCornerShape(30.dp))
-                .background(color = backgroundColor)
-                .border(
-                    width = 1.dp,
-                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(
-                            if (pureBlack) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.55f),
-                            outlineColor.copy(alpha = 0.25f)
+                .then(
+                    if (useBackdropGlass) {
+                        val glassTint = if (isDynamicBackground && gradientColors.isNotEmpty()) {
+                            gradientColors.first().copy(alpha = 0.36f)
+                        } else {
+                            null
+                        }
+                        Modifier.liquidGlass(
+                            shape = miniPillShape,
+                            surfaceTint = glassTint,
+                            isDark = useDarkTheme || pureBlack,
                         )
-                    ),
-                    shape = RoundedCornerShape(30.dp)
+                    } else {
+                        Modifier
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = miniPillShape,
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = 0.25f),
+                                spotColor = Color.Black.copy(alpha = 0.40f)
+                            )
+                            .clip(miniPillShape)
+                            .background(color = backgroundColor)
+                            .border(
+                                width = 1.dp,
+                                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(
+                                        if (pureBlack) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.55f),
+                                        outlineColor.copy(alpha = 0.25f)
+                                    )
+                                ),
+                                shape = miniPillShape
+                            )
+                    }
                 )
                 .physicalClickable(
                     hapticType = HapticType.LIGHT,

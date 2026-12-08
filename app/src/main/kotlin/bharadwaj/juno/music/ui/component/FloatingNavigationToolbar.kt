@@ -63,12 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bharadwaj.juno.music.ui.screens.Screens
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
+import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
 import bharadwaj.juno.music.utils.HapticManager
 import bharadwaj.juno.music.utils.HapticType
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeChild
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -149,31 +148,23 @@ fun FloatingNavigationToolbar(
         lastHapticTab = selectedIndex
     }
 
-    val useBlur = JunoLiquidGlass.isRealTimeBlurSupported() && !reducedMotion
-    val surfaceColor = when {
-        pureBlack -> Color(0xFF0A0A0A).copy(alpha = if (useBlur) 0.58f else 0.86f)
-        isDark -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (useBlur) 0.46f else 0.84f)
-        else -> Color(0xFFFAFAFA).copy(alpha = if (useBlur) 0.68f else 0.90f)
-    }
-
-    val hazeStyle = remember(surfaceColor, isDark) {
-        HazeStyle(
-            backgroundColor = surfaceColor,
-            blurRadius = 20.dp,
-            tint = HazeTint(surfaceColor.copy(alpha = if (isDark) 0.32f else 0.45f)),
-        )
-    }
-
-    val topRim = if (isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.80f)
-    val bottomRim = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
+    val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() &&
+        !reducedMotion &&
+        LocalAppBackdrop.current != null
 
     val indicatorFill = if (isDark) {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.22f)
     } else {
-        Color.White.copy(alpha = 0.62f)
+        Color.White.copy(alpha = 0.72f)
     }
-    val indicatorTopRim = if (isDark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.90f)
-    val indicatorBottomRim = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
+    val indicatorTopRim = if (isDark) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.95f)
+    val indicatorBottomRim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+
+    val fallbackBg = when {
+        pureBlack -> Color(0xFF0A0A0A).copy(alpha = 0.88f)
+        isDark -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.86f)
+        else -> Color(0xFFFAFAFA).copy(alpha = 0.92f)
+    }
 
     Box(
         modifier = modifier
@@ -187,26 +178,20 @@ fun FloatingNavigationToolbar(
             modifier = Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .shadow(
-                    elevation = 10.dp,
-                    shape = pillShape,
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.22f),
-                    spotColor = Color.Black.copy(alpha = 0.32f),
-                )
-                .clip(pillShape)
                 .then(
-                    if (useBlur) {
-                        Modifier.hazeChild(state = hazeState, shape = pillShape, style = hazeStyle)
+                    if (useBackdropGlass) {
+                        Modifier.liquidGlass(shape = pillShape, isDark = isDark)
                     } else {
                         Modifier
+                            .shadow(elevation = 10.dp, shape = pillShape, clip = false)
+                            .clip(pillShape)
+                            .background(color = fallbackBg, shape = pillShape)
+                            .border(
+                                width = 0.75.dp,
+                                color = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f),
+                                shape = pillShape,
+                            )
                     },
-                )
-                .background(color = surfaceColor, shape = pillShape)
-                .border(
-                    width = 0.75.dp,
-                    brush = Brush.verticalGradient(listOf(topRim, bottomRim)),
-                    shape = pillShape,
                 )
                 .padding(PillInset),
         ) {

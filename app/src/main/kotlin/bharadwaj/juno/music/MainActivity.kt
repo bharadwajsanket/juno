@@ -192,6 +192,9 @@ import bharadwaj.juno.music.ui.theme.ColorSaver
 import bharadwaj.juno.music.ui.theme.DefaultThemeColor
 import bharadwaj.juno.music.ui.theme.JUNOMotion
 import bharadwaj.juno.music.ui.theme.JTE
+import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.layerBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberLayerBackdrop
 import bharadwaj.juno.music.ui.theme.junoMusicTheme
 import bharadwaj.juno.music.ui.theme.extractThemeColor
 import bharadwaj.juno.music.ui.utils.appBarScrollBehavior
@@ -834,10 +837,16 @@ class MainActivity : ComponentActivity() {
                 val ringtoneViewModel: RingtoneViewModel = viewModel()
                 val ringtoneUiState by ringtoneViewModel.uiState.collectAsState()
                 val hazeState = remember { HazeState() }
+                val windowBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background
+                val appBackdrop = rememberLayerBackdrop {
+                    drawRect(windowBg)
+                    drawContent()
+                }
                 val rootMenuState = remember { MenuState() }
                 val rootBottomSheetPageState = remember { BottomSheetPageState() }
 
                 CompositionLocalProvider(
+                    LocalAppBackdrop provides appBackdrop,
                     LocalMenuState provides rootMenuState,
                     LocalBottomSheetPageState provides rootBottomSheetPageState,
                     LocalRingtoneViewModel provides ringtoneViewModel,
@@ -943,7 +952,12 @@ class MainActivity : ComponentActivity() {
                             .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                     ) { _ ->
                         Row(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).haze(state = hazeState)) {
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .layerBackdrop(appBackdrop)
+                                    .haze(state = hazeState)
+                            ) {
                                 NavHost(
                                     navController = navController,
                                     startDestination = when (tabOpenedFromShortcut ?: defaultOpenTab) {
