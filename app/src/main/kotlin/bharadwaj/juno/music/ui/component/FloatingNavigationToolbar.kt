@@ -113,9 +113,7 @@ fun FloatingNavigationToolbar(
 
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val tabs = items.items
-    val selectedIndex = remember(tabs, isSelected) {
-        tabs.indexOfFirst { isSelected(it) }.coerceAtLeast(0)
-    }
+    val selectedIndex = tabs.indexOfFirst { isSelected(it) }.coerceAtLeast(0)
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
