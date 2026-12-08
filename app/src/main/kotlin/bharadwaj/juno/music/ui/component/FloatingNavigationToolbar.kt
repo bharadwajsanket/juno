@@ -74,9 +74,9 @@ import kotlin.math.roundToInt
 private val PillInset = 4.dp
 private val NavBarGutter = 18.dp
 private val NavBarLift = 6.dp
-private val TabVerticalPadding = 6.dp
-private val TabIconSize = 23.dp
-private val TabIconLabelGap = 2.dp
+private val TabVerticalPadding = 5.dp
+private val TabIconSize = 22.dp
+private val TabIconLabelGap = 1.dp
 private const val Stretch = 0.16f
 private const val Squash = 0.5f
 
