@@ -1,0 +1,230 @@
+
+
+package bharadwaj.juno.music.ui.component
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import bharadwaj.juno.music.ui.screens.Screens
+import bharadwaj.juno.music.ui.theme.JUNOSpacing
+import androidx.compose.foundation.layout.height
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+@Immutable
+data class NavigationItemsList(
+    val items: List<Screens>
+)
+
+@Immutable
+private data class NavItemState(
+    val isSelected: Boolean,
+    val iconRes: Int
+)
+
+@Stable
+private fun isRouteSelected(currentRoute: String?, screenRoute: String, navigationItems: List<Screens>): Boolean {
+    if (currentRoute == null) return false
+    if (currentRoute == screenRoute) return true
+    return navigationItems.any { it.route == screenRoute } && 
+           currentRoute.startsWith("$screenRoute/")
+}
+
+@Composable
+fun AppNavigationRail(
+    navigationItems: NavigationItemsList,
+    currentRoute: String?,
+    onItemClick: (Screens, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    pureBlack: Boolean = false,
+    onSearchLongClick: (() -> Unit)? = null
+) {
+    val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    val haptics = LocalHapticFeedback.current
+    val viewConfiguration = LocalViewConfiguration.current
+    
+    NavigationRail(
+        modifier = modifier,
+        containerColor = containerColor
+    ) {
+        Spacer(modifier = Modifier.weight(1f))
+        
+        navigationItems.items.forEachIndexed { index, screen ->
+            if (index > 0) {
+                Spacer(modifier = Modifier.height(JUNOSpacing.md))
+            }
+            val isSelected = remember(currentRoute, screen.route) {
+                isRouteSelected(currentRoute, screen.route, navigationItems.items)
+            }
+            val iconRes = remember(isSelected, screen) {
+                if (isSelected) screen.iconIdActive else screen.iconIdInactive
+            }
+            
+            val isSearchItem = screen == Screens.Search && onSearchLongClick != null
+            val interactionSource = remember { MutableInteractionSource() }
+            
+            
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var isSearchLongPressed by remember { mutableStateOf(false) }
+            if (isSearchItem) {
+                LaunchedEffect(interactionSource) {
+                    interactionSource.interactions.collectLatest { interaction ->
+                        when (interaction) {
+                            is PressInteraction.Press -> {
+                                isSearchLongPressed = false
+                                delay(viewConfiguration.longPressTimeoutMillis)
+                                isSearchLongPressed = true
+                                bharadwaj.juno.music.utils.HapticManager.getInstance(context).performHaptic(bharadwaj.juno.music.utils.HapticType.MEDIUM)
+                                onSearchLongClick.invoke()
+                            }
+                            is PressInteraction.Release -> {
+                                delay(50)
+                                isSearchLongPressed = false
+                            }
+                            is PressInteraction.Cancel -> {
+                                isSearchLongPressed = false
+                            }
+                        }
+                    }
+                }
+            }
+            
+            NavigationRailItem(
+                selected = isSelected,
+                onClick = { 
+                    if (!isSearchLongPressed) {
+                        bharadwaj.juno.music.utils.HapticManager.getInstance(context).performTick()
+                        onItemClick(screen, isSelected)
+                    }
+                },
+                interactionSource = interactionSource,
+                icon = {
+                    Icon(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = stringResource(screen.titleId)
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(screen.titleId),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                alwaysShowLabel = false
+            )
+        }
+        
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+fun AppNavigationBar(
+    navigationItems: NavigationItemsList,
+    currentRoute: String?,
+    onItemClick: (Screens, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    pureBlack: Boolean = false,
+    slimNav: Boolean = false,
+    onSearchLongClick: (() -> Unit)? = null
+) {
+    val containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+    val contentColor = if (pureBlack) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    val haptics = LocalHapticFeedback.current
+    val viewConfiguration = LocalViewConfiguration.current
+    
+    NavigationBar(
+        modifier = modifier,
+        containerColor = containerColor,
+        contentColor = contentColor
+    ) {
+        navigationItems.items.forEach { screen ->
+            val isSelected = remember(currentRoute, screen.route) {
+                isRouteSelected(currentRoute, screen.route, navigationItems.items)
+            }
+            val iconRes = remember(isSelected, screen) {
+                if (isSelected) screen.iconIdActive else screen.iconIdInactive
+            }
+            
+            val isSearchItem = screen == Screens.Search && onSearchLongClick != null
+            val interactionSource = remember { MutableInteractionSource() }
+            
+            
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var isNavSearchLongPressed by remember { mutableStateOf(false) }
+            if (isSearchItem) {
+                LaunchedEffect(interactionSource) {
+                    interactionSource.interactions.collectLatest { interaction ->
+                        when (interaction) {
+                            is PressInteraction.Press -> {
+                                isNavSearchLongPressed = false
+                                delay(viewConfiguration.longPressTimeoutMillis)
+                                isNavSearchLongPressed = true
+                                bharadwaj.juno.music.utils.HapticManager.getInstance(context).performHaptic(bharadwaj.juno.music.utils.HapticType.MEDIUM)
+                                onSearchLongClick.invoke()
+                            }
+                            is PressInteraction.Release -> {
+                                delay(50)
+                                isNavSearchLongPressed = false
+                            }
+                            is PressInteraction.Cancel -> {
+                                isNavSearchLongPressed = false
+                            }
+                        }
+                    }
+                }
+            }
+            
+            NavigationBarItem(
+                selected = isSelected,
+                onClick = { 
+                    if (!isNavSearchLongPressed) {
+                        bharadwaj.juno.music.utils.HapticManager.getInstance(context).performTick()
+                        onItemClick(screen, isSelected)
+                    }
+                },
+                interactionSource = interactionSource,
+                icon = {
+                    Icon(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = stringResource(screen.titleId)
+                    )
+                },
+                label = if (!slimNav) {
+                    {
+                        Text(
+                            text = stringResource(screen.titleId),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else null
+            )
+        }
+    }
+}

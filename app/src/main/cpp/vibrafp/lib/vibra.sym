@@ -1,0 +1,6 @@
+{
+  global:
+    Java_bharadwaj_juno_music_recognition_VibraSignature_*;
+  local:
+    *;
+};

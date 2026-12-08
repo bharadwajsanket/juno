@@ -1,0 +1,30 @@
+# Gradle files
+.gradle/
+.kotlin/
+build/
+**/build/
+
+# IDE files
+.idea/
+*.iml
+.navigation/
+
+# Built outputs
+*.apk
+*.aar
+*.ap_
+
+# Local configuration
+local.properties
+keystore.properties
+*.keystore
+*.jks
+app/keystore/
+release-artifacts/
+
+# Log files
+*.log
+
+# OS files
+.DS_Store
+
