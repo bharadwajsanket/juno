@@ -1012,7 +1012,6 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .height(navSlideDistance)
                                 .graphicsLayer {
                                     translationY = navOffsetY.toPx()
                                 },
