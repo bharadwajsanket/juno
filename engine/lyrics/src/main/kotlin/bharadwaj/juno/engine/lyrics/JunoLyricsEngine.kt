@@ -44,6 +44,45 @@ class JunoLyricsEngine @Inject constructor() {
         return mapResult(result)
     }
 
+    suspend fun fetchFromNamedSource(
+        providerName: String,
+        videoId: String,
+        title: String,
+        artist: String,
+        durationMs: Long,
+        album: String? = null,
+    ): JunoLyricsResult? {
+        val source = mapSourceName(providerName) ?: return null
+        return fetchLyrics(
+            videoId = videoId,
+            title = title,
+            artist = artist,
+            durationMs = durationMs,
+            album = album,
+            enabledSources = setOf(source),
+            sourceOrder = listOf(source),
+        )
+    }
+
+    fun formatAsLrc(result: JunoLyricsResult): String {
+        return result.lines.joinToString("\n") { line ->
+            val totalMs = line.startTimeMs.coerceAtLeast(0L)
+            val mins = totalMs / 60000L
+            val secs = (totalMs % 60000L) / 1000L
+            val centis = (totalMs % 1000L) / 10L
+            "[%02d:%02d.%02d]%s".format(mins, secs, centis, line.text)
+        }
+    }
+
+    internal fun mapSourceName(name: String): LyricsSource? = when (name) {
+        "YouLyPlus" -> LyricsSource.LYRICS_PLUS
+        "BetterLyrics" -> LyricsSource.BETTER_LYRICS
+        "SimpMusic" -> LyricsSource.SIMP_MUSIC
+        "LrcLib" -> LyricsSource.LRCLIB
+        "Kugou" -> LyricsSource.KUGOU
+        else -> null
+    }
+
     internal fun mapResult(result: LyricsRepository.Result): JunoLyricsResult {
         val mappedLines = result.lines.map(::mapLine)
         return JunoLyricsResult(

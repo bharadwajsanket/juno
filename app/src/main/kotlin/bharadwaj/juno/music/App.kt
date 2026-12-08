@@ -21,7 +21,6 @@ import coil3.request.crossfade
 import com.music.innertube.YouTube
 import com.music.innertube.models.IpVersion
 import com.music.innertube.models.YouTubeLocale
-import com.music.kugou.KuGou
 import bharadwaj.juno.music.junomusic.BluetoothCodecDetector
 import bharadwaj.juno.music.constants.*
 import bharadwaj.juno.music.di.ApplicationScope
@@ -100,9 +99,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 ?: "en"
         )
 
-        if (languageTag == "zh-TW") {
-            KuGou.useTraditionalChinese = true
-        }
+        // Traditional/Simplified Chinese lyrics handled by BitChord :shared LyricsTranslation
 
         if (settings[ProxyEnabledKey] == true) {
             val username = settings[ProxyUsernameKey].orEmpty()

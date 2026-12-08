@@ -218,7 +218,6 @@ import bharadwaj.juno.music.ui.component.ResizableIconButton
 import bharadwaj.juno.music.ui.component.SquigglySlider
 import bharadwaj.juno.music.ui.component.WavySlider
 import bharadwaj.juno.music.ui.component.rememberBottomSheetState
-import bharadwaj.juno.music.ui.menu.OldPlayerMenu
 import bharadwaj.juno.music.ui.menu.PlayerMenu
 import bharadwaj.juno.music.ui.component.VolumeSlider
 import bharadwaj.juno.music.ui.screens.settings.DarkMode
