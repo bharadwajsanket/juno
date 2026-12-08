@@ -4,6 +4,7 @@ package bharadwaj.juno.music.lyrics
 
 import android.content.Context
 import android.util.LruCache
+import bharadwaj.juno.engine.lyrics.JunoLyricsEngine
 import bharadwaj.juno.music.constants.LyricsProviderOrderKey
 import bharadwaj.juno.music.constants.PreferredLyricsProvider
 import bharadwaj.juno.music.constants.PreferredLyricsProviderKey
@@ -28,6 +29,7 @@ class LyricsHelper
 constructor(
     @ApplicationContext private val context: Context,
     private val networkConnectivity: NetworkConnectivityObserver,
+    private val junoLyricsEngine: JunoLyricsEngine,
 ) {
     
     private suspend fun resolveLyricsProviders(): List<LyricsProvider> {
@@ -77,6 +79,31 @@ constructor(
         val providers = resolveLyricsProviders()
         val scope = CoroutineScope(SupervisorJob())
         val deferred = scope.async {
+            // Primary path: BitChord's parallel-raced LyricsRepository via :engine:lyrics
+            val artistString = mediaMetadata.artists.joinToString { it.name }
+            val durationMs = mediaMetadata.duration.coerceAtLeast(0) * 1000L
+            val upstreamResult = runCatching {
+                junoLyricsEngine.fetchLyrics(
+                    videoId = mediaMetadata.id,
+                    title = mediaMetadata.title,
+                    artist = artistString,
+                    durationMs = durationMs,
+                    album = mediaMetadata.album?.title,
+                )
+            }.getOrNull()
+
+            if (upstreamResult != null && upstreamResult.lines.isNotEmpty()) {
+                val lrcText = upstreamResult.lines.joinToString("\n") { line ->
+                    val totalMs = line.startTimeMs.coerceAtLeast(0L)
+                    val mins = (totalMs / 60000L)
+                    val secs = (totalMs % 60000L) / 1000L
+                    val centis = (totalMs % 1000L) / 10L
+                    "[%02d:%02d.%02d]%s".format(mins, secs, centis, line.text)
+                }
+                return@async LyricsWithProvider(lrcText, upstreamResult.providerName)
+            }
+
+            // Fallback path: JUNO's legacy sequential providers
             for (provider in providers) {
                 if (provider.isEnabled(context)) {
                     try {

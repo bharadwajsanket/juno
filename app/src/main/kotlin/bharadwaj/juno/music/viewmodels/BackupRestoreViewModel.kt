@@ -9,6 +9,12 @@ import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import bharadwaj.juno.music.MainActivity
 import bharadwaj.juno.music.R
+import bharadwaj.juno.core.archive.JunoArchiveCategory
+import bharadwaj.juno.core.archive.JunoArchivePayload
+import bharadwaj.juno.core.archive.JunoArchiveReadResult
+import bharadwaj.juno.core.archive.JunoArchiveSummary
+import bharadwaj.juno.core.archive.JunoImportMode
+import bharadwaj.juno.music.archive.JunoArchiveManager
 import bharadwaj.juno.music.db.InternalDatabase
 import bharadwaj.juno.music.db.MusicDatabase
 import bharadwaj.juno.music.db.entities.ArtistEntity
@@ -51,10 +57,108 @@ data class ConvertedSongLog(
     val artists: String,
 )
 
+data class JunoArchiveUiState(
+    val isBusy: Boolean = false,
+    val statusMessage: String? = null,
+    val errorMessage: String? = null,
+    val lastExportAt: String? = null,
+    val pendingImportPayload: JunoArchivePayload? = null,
+    val pendingImportSummary: JunoArchiveSummary? = null,
+)
+
 @HiltViewModel
 class BackupRestoreViewModel @Inject constructor(
     val database: MusicDatabase,
+    private val junoArchiveManager: JunoArchiveManager,
 ) : ViewModel() {
+
+    private val _junoArchiveState = MutableStateFlow(JunoArchiveUiState())
+    val junoArchiveState: StateFlow<JunoArchiveUiState> = _junoArchiveState.asStateFlow()
+
+    fun exportJunoArchive(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            _junoArchiveState.value = _junoArchiveState.value.copy(
+                isBusy = true,
+                statusMessage = null,
+                errorMessage = null,
+            )
+            junoArchiveManager.exportToUri(uri).onSuccess { payload ->
+                _junoArchiveState.value = _junoArchiveState.value.copy(
+                    isBusy = false,
+                    lastExportAt = payload.manifest.exportedAt,
+                    statusMessage = "Exported ${payload.playlists.size} playlists, ${payload.likedTracks.size} liked tracks, and ${payload.libraryTracks.size} library tracks to .juno archive.",
+                )
+            }.onFailure { err ->
+                reportException(err)
+                _junoArchiveState.value = _junoArchiveState.value.copy(
+                    isBusy = false,
+                    errorMessage = err.message ?: "Failed to export .juno archive.",
+                )
+            }
+        }
+    }
+
+    fun inspectJunoArchive(uri: Uri) {
+        viewModelScope.launch {
+            _junoArchiveState.value = _junoArchiveState.value.copy(
+                isBusy = true,
+                statusMessage = null,
+                errorMessage = null,
+                pendingImportPayload = null,
+                pendingImportSummary = null,
+            )
+            when (val result = junoArchiveManager.inspectUri(uri)) {
+                is JunoArchiveReadResult.Success -> {
+                    _junoArchiveState.value = _junoArchiveState.value.copy(
+                        isBusy = false,
+                        pendingImportPayload = result.payload,
+                        pendingImportSummary = result.summary,
+                    )
+                }
+                is JunoArchiveReadResult.Failure -> {
+                    _junoArchiveState.value = _junoArchiveState.value.copy(
+                        isBusy = false,
+                        errorMessage = result.reason,
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirmJunoImport(
+        mode: JunoImportMode,
+        categories: Set<JunoArchiveCategory> = JunoArchiveCategory.entries.toSet(),
+    ) {
+        val payload = _junoArchiveState.value.pendingImportPayload ?: return
+        viewModelScope.launch {
+            _junoArchiveState.value = _junoArchiveState.value.copy(
+                isBusy = true,
+                statusMessage = null,
+                errorMessage = null,
+            )
+            junoArchiveManager.importPayload(payload, mode, categories).onSuccess {
+                _junoArchiveState.value = _junoArchiveState.value.copy(
+                    isBusy = false,
+                    pendingImportPayload = null,
+                    pendingImportSummary = null,
+                    statusMessage = "Imported .juno archive (${mode.name.lowercase()} mode) successfully.",
+                )
+            }.onFailure { err ->
+                reportException(err)
+                _junoArchiveState.value = _junoArchiveState.value.copy(
+                    isBusy = false,
+                    errorMessage = err.message ?: "Failed to import .juno archive.",
+                )
+            }
+        }
+    }
+
+    fun dismissPendingJunoImport() {
+        _junoArchiveState.value = _junoArchiveState.value.copy(
+            pendingImportPayload = null,
+            pendingImportSummary = null,
+        )
+    }
 
     fun backup(context: Context, uri: Uri) {
         runCatching {

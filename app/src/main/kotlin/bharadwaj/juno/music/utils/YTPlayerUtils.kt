@@ -24,6 +24,8 @@ import com.music.innertube.models.YouTubeClient.Companion.WEB
 import com.music.innertube.models.YouTubeClient.Companion.WEB_CREATOR
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.music.innertube.models.response.PlayerResponse
+import bharadwaj.juno.core.model.PlaybackQualityTier
+import bharadwaj.juno.engine.playback.JunoStreamResolver
 import bharadwaj.juno.music.constants.AudioQuality
 import bharadwaj.juno.music.utils.cipher.CipherDeobfuscator
 import bharadwaj.juno.music.utils.YTPlayerUtils.MAIN_CLIENT
@@ -87,6 +89,7 @@ object YTPlayerUtils {
         .build()
 
     private val poTokenGenerator = PoTokenGenerator()
+    private val junoStreamResolver = JunoStreamResolver()
 
     
     private val MAIN_CLIENT: YouTubeClient = WEB_REMIX
@@ -413,6 +416,52 @@ object YTPlayerUtils {
         
 
         val isUploadedTrack = playlistId == "MLPT" || playlistId?.contains("MLPT") == true
+
+        // Primary path: BitChord's InnerTubeX + NewPipe fallback StreamResolver via :engine:playback
+        if (!isUploadedTrack) {
+            junoStreamResolver.configureQuality(
+                tier = when (audioQuality) {
+                    AudioQuality.OPUS -> PlaybackQualityTier.HIGH
+                    AudioQuality.SAAVN -> PlaybackQualityTier.HIGH
+                    AudioQuality.LOSSLESS -> PlaybackQualityTier.LOSSLESS
+                },
+                premiumAudio = false,
+            )
+            val resolved = runCatching { junoStreamResolver.resolvePlaybackStream(videoId) }.getOrNull()
+            if (resolved != null && resolved.streamUrl.isNotBlank()) {
+                val metadata = runCatching { playerResponseForMetadata(videoId).getOrNull() }.getOrNull()
+                val format = PlayerResponse.StreamingData.Format(
+                    itag = 251,
+                    url = resolved.streamUrl,
+                    mimeType = resolved.mimeType ?: "audio/webm; codecs=\"opus\"",
+                    bitrate = (resolved.bitrateKbps ?: 160) * 1000,
+                    width = null,
+                    height = null,
+                    contentLength = null,
+                    quality = "tiny",
+                    fps = null,
+                    qualityLabel = null,
+                    averageBitrate = null,
+                    audioQuality = "AUDIO_QUALITY_MEDIUM",
+                    approxDurationMs = null,
+                    audioSampleRate = 48000,
+                    audioChannels = 2,
+                    loudnessDb = null,
+                    lastModified = null,
+                    signatureCipher = null,
+                    cipher = null,
+                    audioTrack = null,
+                )
+                return@runCatching PlaybackData(
+                    audioConfig = metadata?.playerConfig?.audioConfig,
+                    videoDetails = metadata?.videoDetails,
+                    playbackTracking = metadata?.playbackTracking,
+                    format = format,
+                    streamUrl = resolved.streamUrl,
+                    streamExpiresInSeconds = 21600,
+                )
+            }
+        }
 
         val isLoggedIn = YouTube.cookie != null
         Timber.tag(logTag).d("Session authentication status: ${if (isLoggedIn) "Logged in" else "Not logged in"}")

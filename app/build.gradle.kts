@@ -24,7 +24,7 @@ if (hasGoogleServicesConfig) {
 
 android {
     namespace = "bharadwaj.juno.music"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "27.0.12077973"
 
 
@@ -229,6 +229,10 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+hilt {
+    enableAggregatingTask = false
+}
+
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.addAll(
@@ -310,6 +314,11 @@ dependencies {
     implementation(libs.hilt)
     implementation(libs.jsoup)
     ksp(libs.hilt.compiler)
+
+    implementation(project(":core:model"))
+    implementation(project(":core:archive"))
+    implementation(project(":engine:lyrics"))
+    implementation(project(":engine:playback"))
 
     implementation(project(":innertube"))
     implementation(project(":kugou"))

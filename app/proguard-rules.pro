@@ -78,6 +78,14 @@
 -dontwarn org.conscrypt.Conscrypt
 -dontwarn org.conscrypt.ConscryptHostnameVerifier
 -dontwarn org.openjsse.javax.net.ssl.SSLParameters
+
+# BitChord :shared, InnerTubeX, QuickJS & JUNO Personal Archive (.juno)
+-keep class com.music.bitchord.** { *; }
+-keep class com.my.kizzy.** { *; }
+-keep class com.dokar.quickjs.** { *; }
+-keep class bharadwaj.juno.core.archive.** { *; }
+-dontwarn com.microsoft.onnxruntime.**
+-dontwarn okhttp3.mockwebserver.**
 -dontwarn org.openjsse.javax.net.ssl.SSLSocket
 -dontwarn org.openjsse.net.ssl.OpenJSSE
 -dontwarn org.slf4j.impl.StaticLoggerBinder

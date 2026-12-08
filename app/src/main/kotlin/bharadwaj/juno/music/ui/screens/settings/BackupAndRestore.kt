@@ -13,12 +13,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.Switch
+import androidx.compose.runtime.collectAsState
+import bharadwaj.juno.core.archive.JUNO_ARCHIVE_FORMAT_VERSION
+import bharadwaj.juno.core.archive.JunoImportMode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +112,21 @@ fun BackupAndRestore(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    val junoArchiveState by viewModel.junoArchiveState.collectAsState()
+
+    val junoExportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            if (uri != null) {
+                viewModel.exportJunoArchive(context, uri)
+            }
+        }
+    val junoImportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                viewModel.inspectJunoArchive(uri)
+            }
+        }
+
     val backupLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
             if (uri != null) {
@@ -159,9 +182,57 @@ fun BackupAndRestore(
             when (screen) {
                 BackupSubScreen.MAIN -> {
                     Material3SettingsGroup(
+                        title = "JUNO Personal Archive (.juno)",
                         items = listOf(
                             Material3SettingsItem(
-                                title = { Text("Local Backup") },
+                                title = { Text("Export Personal Data") },
+                                description = {
+                                    val last = junoArchiveState.lastExportAt
+                                    val info = if (last != null) "Last export: $last • Format v$JUNO_ARCHIVE_FORMAT_VERSION"
+                                    else "Portable .juno archive (Format v$JUNO_ARCHIVE_FORMAT_VERSION) • No account required"
+                                    Text(info)
+                                },
+                                icon = painterResource(R.drawable.backup),
+                                onClick = {
+                                    val dateStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                                    junoExportLauncher.launch("juno-backup-$dateStr.juno")
+                                }
+                            ),
+                            Material3SettingsItem(
+                                title = { Text("Import Personal Data") },
+                                description = { Text("Validate and restore playlists, likes, preferences & EQ from .juno") },
+                                icon = painterResource(R.drawable.restore),
+                                onClick = {
+                                    junoImportLauncher.launch(arrayOf("*/*"))
+                                }
+                            )
+                        )
+                    )
+                    junoArchiveState.statusMessage?.let { msg ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
+                    junoArchiveState.errorMessage?.let { err ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.padding(8.dp))
+
+                    Material3SettingsGroup(
+                        title = "Legacy & Playlist Tools",
+                        items = listOf(
+                            Material3SettingsItem(
+                                title = { Text("Local Backup (Legacy ZIP)") },
                                 description = { Text("Create a manual zip backup of your data") },
                                 icon = painterResource(R.drawable.backup),
                                 onClick = {
@@ -172,16 +243,10 @@ fun BackupAndRestore(
                                         }.backup"
                                     )
                                 }
-                            )
-                        )
-                    )
-                    Spacer(modifier = Modifier.padding(8.dp))
-
-                    Material3SettingsGroup(
-                        items = listOf(
+                            ),
                             Material3SettingsItem(
                                 title = { Text("Import") },
-                                description = { Text("Restore data from backups or other sources") },
+                                description = { Text("Restore legacy backups or import Spotify / M3U / CSV") },
                                 icon = painterResource(R.drawable.restore),
                                 onClick = { currentScreen = BackupSubScreen.IMPORT }
                             )
@@ -249,6 +314,47 @@ fun BackupAndRestore(
             }
         }
     )
+
+    junoArchiveState.pendingImportSummary?.let { summary ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissPendingJunoImport() },
+            title = { Text("Import .juno Archive") },
+            text = {
+                Column {
+                    Text(
+                        text = "Source: ${summary.manifest.sourceApp.name} v${summary.manifest.sourceApp.versionName} (Schema v${summary.manifest.dataSchemaVersion})",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("• Playlists: ${summary.playlistCount}")
+                    Text("• Liked tracks: ${summary.likedTrackCount}")
+                    Text("• Library tracks: ${summary.libraryTrackCount}")
+                    Text("• History entries: ${summary.historyCount}")
+                    Text("• EQ presets: ${summary.eqPresetCount}")
+                    if (summary.warnings.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        summary.warnings.forEach { warning ->
+                            Text(
+                                text = "Note: $warning",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { viewModel.confirmJunoImport(JunoImportMode.MERGE) }) {
+                    Text("Merge")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { viewModel.confirmJunoImport(JunoImportMode.REPLACE) }) {
+                    Text("Replace")
+                }
+            },
+        )
+    }
 
     AddToPlaylistDialogOnline(
         isVisible = showChoosePlaylistDialogOnline,

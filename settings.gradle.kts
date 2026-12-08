@@ -24,6 +24,7 @@ include(":upstream:bitchord:shared")
 
 // JUNO modular core & engine adapters
 include(":core:model")
+include(":core:archive")
 include(":engine:lyrics")
 include(":engine:playback")
 

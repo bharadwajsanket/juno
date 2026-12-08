@@ -1,13 +1,17 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// JUNO-PATCH(JUNO-006): AGP 9.0 requires com.android.kotlin.multiplatform.library instead of com.android.library for KMP modules.
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.android.library")
+    id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
-    androidTarget {
+    androidLibrary {
+        namespace = "com.music.bitchord.shared"
+        compileSdk = 36
+        minSdk = 26
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
         }
@@ -60,16 +64,5 @@ kotlin {
         jvmTest.dependencies {
             implementation("com.squareup.okhttp3:mockwebserver:5.3.2")
         }
-    }
-}
-
-android {
-    namespace = "com.music.bitchord.shared"
-    compileSdk = 36
-    // Without a minSdk the library's manifest has no <uses-sdk>, which the
-    // manifest merger reads as targetSdk < 4 and answers by granting every app
-    // that depends on it READ_PHONE_STATE — a permission nothing here uses.
-    defaultConfig {
-        minSdk = 26
     }
 }

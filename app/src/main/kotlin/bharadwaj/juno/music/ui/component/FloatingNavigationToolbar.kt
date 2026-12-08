@@ -52,11 +52,11 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeChild
 
 /**
- * JUNO Liquid Glass Floating Navigation Dock.
- * - Refined floating glass pill dock
- * - Translucent frosted surface with specular top highlight border
- * - Sliding liquid glass selection pill for selected item
- * - Clean, spacious iconography with haptic feedback
+ * JUNO Liquid Glass Navigation Bar.
+ * - Genuinely transparent background with subtle backdrop blur
+ * - No oversized glass capsule and no filled selected pill
+ * - Clear active/inactive icon states with crisp hairline top separator
+ * - Tactile haptic feedback
  */
 @Composable
 fun FloatingNavigationToolbar(
@@ -70,146 +70,78 @@ fun FloatingNavigationToolbar(
     val context = LocalContext.current
     val hapticManager = remember { HapticManager.getInstance(context) }
 
-    // 90% transparent liquid glass dock
-    val baseBgColor = if (pureBlack) {
-        Color.Black.copy(alpha = 0.10f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.12f)
-    }
-
-    val borderColor = if (pureBlack) {
-        Color.White.copy(alpha = 0.20f)
-    } else {
-        Color.White.copy(alpha = 0.28f)
-    }
-
     val themeSurface = MaterialTheme.colorScheme.surface
+    val baseBgColor = if (pureBlack) {
+        Color.Black.copy(alpha = 0.18f)
+    } else {
+        themeSurface.copy(alpha = 0.14f)
+    }
+
+    val topSeparatorColor = if (pureBlack) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+    }
+
     val hazeStyle = remember(pureBlack, themeSurface) {
         HazeStyle(
-            backgroundColor = (if (pureBlack) Color.Black else themeSurface).copy(alpha = 0.10f),
-            blurRadius = 24.dp,
-            tint = HazeTint((if (pureBlack) Color.Black else themeSurface).copy(alpha = 0.08f))
+            backgroundColor = (if (pureBlack) Color.Black else themeSurface).copy(alpha = 0.12f),
+            blurRadius = 16.dp,
+            tint = HazeTint((if (pureBlack) Color.Black else themeSurface).copy(alpha = 0.06f))
         )
     }
 
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .hazeChild(state = hazeState, style = hazeStyle)
+            .background(color = baseBgColor),
         contentAlignment = Alignment.Center,
     ) {
-        BoxWithConstraints(
+        // Subtle 0.5dp hairline separator from scrolling content
+        Box(
             modifier = Modifier
-                .widthIn(max = 330.dp)
-                .shadow(
-                    elevation = 8.dp,
-                    shape = RoundedCornerShape(32.dp),
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.15f),
-                    spotColor = Color.Black.copy(alpha = 0.25f)
-                )
-                .hazeChild(state = hazeState, shape = RoundedCornerShape(32.dp), style = hazeStyle)
-                .background(
-                    color = baseBgColor,
-                    shape = RoundedCornerShape(32.dp)
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.45f),
-                            borderColor.copy(alpha = 0.20f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(32.dp)
-                )
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(topSeparatorColor)
+        )
+
+        var activeIndex by remember {
+            val initial = items.items.indexOfFirst { isSelected(it) }
+            mutableIntStateOf(if (initial >= 0) initial else 0)
+        }
+
+        val routeIndex = items.items.indexOfFirst { isSelected(it) }
+        LaunchedEffect(routeIndex) {
+            if (routeIndex >= 0 && routeIndex != activeIndex) {
+                activeIndex = routeIndex
+            }
+        }
+
+        // ── Navigation Items (Clear Icon States, No Filled Pill) ──
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .height(58.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            val itemCount = items.items.size.coerceAtLeast(1)
-            val horizontalPadding = 8.dp
-            val verticalPadding = 5.dp
-            val totalUsableWidth = maxWidth - (horizontalPadding * 2)
-            val itemSlotWidth = totalUsableWidth / itemCount
-
-            var activeIndex by remember {
-                val initial = items.items.indexOfFirst { isSelected(it) }
-                mutableIntStateOf(if (initial >= 0) initial else 0)
-            }
-
-            val routeIndex = items.items.indexOfFirst { isSelected(it) }
-            LaunchedEffect(routeIndex) {
-                if (routeIndex >= 0 && routeIndex != activeIndex) {
-                    activeIndex = routeIndex
-                }
-            }
-
-            val animatedPillOffset by animateDpAsState(
-                targetValue = itemSlotWidth * activeIndex,
-                animationSpec = spring(
-                    dampingRatio = 0.76f,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                label = "slidingPillOffset"
-            )
-
-            // ── Single Fluid Sliding Liquid Glass Selection Pill ──
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = horizontalPadding, vertical = verticalPadding)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = animatedPillOffset)
-                        .width(itemSlotWidth)
-                        .fillMaxHeight()
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                        .shadow(
-                            elevation = 4.dp,
-                            shape = RoundedCornerShape(26.dp),
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = 0.15f),
-                            spotColor = Color.Black.copy(alpha = 0.25f)
-                        )
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(
-                            if (pureBlack) Color.White.copy(alpha = 0.16f)
-                            else Color.White.copy(alpha = 0.22f)
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.50f),
-                                    Color.White.copy(alpha = 0.15f)
-                                )
-                            ),
-                            RoundedCornerShape(26.dp)
-                        )
+            items.items.forEachIndexed { index, screen ->
+                val selected = isSelected(screen) || activeIndex == index
+                FloatingNavigationToolbarItem(
+                    screen = screen,
+                    selected = selected,
+                    pureBlack = pureBlack,
+                    onClick = {
+                        activeIndex = index
+                        hapticManager.performHaptic(HapticType.MEDIUM)
+                        onItemClick(screen, isSelected(screen))
+                    },
+                    modifier = Modifier.weight(1f)
                 )
-            }
-
-            // ── Navigation Items (Icons & Interactions) ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .padding(horizontal = horizontalPadding, vertical = verticalPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                items.items.forEachIndexed { index, screen ->
-                    val selected = isSelected(screen) || activeIndex == index
-                    FloatingNavigationToolbarItem(
-                        screen = screen,
-                        selected = selected,
-                        pureBlack = pureBlack,
-                        onClick = {
-                            activeIndex = index
-                            hapticManager.performHaptic(HapticType.MEDIUM)
-                            onItemClick(screen, isSelected(screen))
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
     }

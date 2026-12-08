@@ -16,3 +16,4 @@ This file tracks every JUNO-specific modification or adapter that sits on top of
 | `JUNO-003` | Product Flavors | `:platform:gms` / `:platform:foss` | Isolate Google Cast, Firebase, and Google Drive from `foss` (F-Droid) builds | Zero edits to upstream |
 | `JUNO-004` | Branding & UI | `:core:designsystem` + `:app` | Retain JUNO Theme Engine (JTE), artwork-adaptive colors, Home/Search/Library/Player UI | `:sharedUi` excluded |
 | `JUNO-005` | Audio Recognition | `:engine:recognition` | Retain JUNO's ShazamKit + C++ `vibrafp` fingerprinting | Independent module |
+| `JUNO-006` | Build / AGP 9.0 | `upstream/bitchord/shared/build.gradle.kts` | Use `com.android.kotlin.multiplatform.library` + `androidLibrary {}` for AGP 9.0 KMP compatibility | 1-block build script patch |
