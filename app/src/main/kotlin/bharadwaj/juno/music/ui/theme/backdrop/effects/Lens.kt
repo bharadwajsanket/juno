@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.fastCoerceAtLeast
 import androidx.compose.ui.util.fastCoerceAtMost
 import bharadwaj.juno.music.ui.theme.backdrop.BackdropEffectScope
+import bharadwaj.juno.music.ui.theme.backdrop.internal.DropletMagnifyShaderString
 import bharadwaj.juno.music.ui.theme.backdrop.internal.RoundedRectRefractionShaderString
 import bharadwaj.juno.music.ui.theme.backdrop.internal.RoundedRectRefractionWithDispersionShaderString
 import bharadwaj.juno.music.ui.theme.backdrop.internal.RuntimeShaderEffect
@@ -65,6 +66,24 @@ fun BackdropEffectScope.lens(
             throwUnsupportedSDFException()
         }
     effect(effect)
+}
+
+/**
+ * Applies spherical dome magnification across the surface interior, simulating
+ * the optical bulge of a liquid glass droplet (adapted from PrismalAGSL, MIT).
+ */
+fun BackdropEffectScope.dropletMagnify(
+    @FloatRange(from = 0.0, to = 0.85) bulge: Float
+) {
+    if (!isRuntimeShaderSupported()) return
+    if (bulge <= 0.001f) return
+
+    val shader = obtainRuntimeShader("DropletMagnify", DropletMagnifyShaderString).apply {
+        setFloatUniform("size", size.width, size.height)
+        setFloatUniform("offset", -padding, -padding)
+        setFloatUniform("bulge", bulge.coerceIn(0f, 0.85f))
+    }
+    effect(RuntimeShaderEffect(shader, "content"))
 }
 
 // Vendored change: support for io.github.kyant0:shapes' RoundedRectangularShape was

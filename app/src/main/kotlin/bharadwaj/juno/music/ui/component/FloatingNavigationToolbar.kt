@@ -1,7 +1,7 @@
 /*
  * Adapted from BitChord's FloatingBottomBar (GPL-3.0, kushagrasinghx/BitChord)
- * for JUNO's navigation destinations, Kyant0/backdrop optical glass, JTE theming,
- * press-and-hold magnification, and velocity-aware drag physics.
+ * for JUNO's navigation destinations, Kyant0/backdrop optical glass,
+ * PrismalAGSL droplet magnification (MIT), JTE theming, and haptics.
  */
 package bharadwaj.juno.music.ui.component
 
@@ -46,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,16 +66,20 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bharadwaj.juno.music.ui.screens.Screens
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
 import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.layerBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberCombinedBackdrop
 import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberLayerBackdrop
 import bharadwaj.juno.music.ui.theme.backdrop.drawBackdrop
 import bharadwaj.juno.music.ui.theme.backdrop.effects.blur
 import bharadwaj.juno.music.ui.theme.backdrop.effects.colorControls
+import bharadwaj.juno.music.ui.theme.backdrop.effects.dropletMagnify
 import bharadwaj.juno.music.ui.theme.backdrop.effects.lens
 import bharadwaj.juno.music.ui.theme.backdrop.highlight.Highlight
 import bharadwaj.juno.music.ui.theme.backdrop.highlight.HighlightStyle
@@ -95,30 +98,30 @@ private val TabVerticalPadding = 7.dp
 private val TabIconSize = 23.dp
 private val TabIconLabelGap = 2.dp
 private const val GlassScale = 0.33f
-private const val Stretch = 0.14f
+private const val Stretch = 0.16f
 private const val Squash = 0.45f
-private const val PressMagnify = 0.055f
+private const val DropletPressScale = 0.28f // Swells to ~1.28x on hold/drag
 
 private val GlassSpring: AnimationSpec<Float> = spring(
-    dampingRatio = 0.72f,
-    stiffness = 320f,
+    dampingRatio = 0.70f,
+    stiffness = 310f,
 )
 
 private val PressSpring: AnimationSpec<Float> = spring(
-    dampingRatio = 0.68f,
-    stiffness = 380f,
+    dampingRatio = 0.66f,
+    stiffness = 360f,
 )
 
 /**
  * JUNO Liquid Glass Floating Navigation Pill.
  *
- * - Layered optical glass outer pill with backdrop refraction, directional specular rim,
- *   and subtle inner shadow depth (via Kyant0/backdrop).
- * - Selected optical glass lens exported over the outer glass layer with edge refraction,
- *   restrained chromatic dispersion, and directional rim highlights.
- * - Press-and-hold progressive magnification + intensified edge optics.
- * - Continuous finger-tracking horizontal drag with velocity-aware stretch/squash physics
- *   and boundary crossing haptics.
+ * - Clear optical glass outer pill with light backdrop blur (3.5.dp), low milky tint,
+ *   curved edge refraction, chromatic dispersion, and directional specular rim.
+ * - Resting optical glass lens behind the active destination.
+ * - Foreground magnifying droplet (`dropletMagnify` + `lens` over `appBackdrop + tabsBackdrop`)
+ *   that swells to ~1.28x on press-and-hold or horizontal drag, magnifying and bending
+ *   both live background artwork and underlying tab icons/labels with chromatic rim dispersion.
+ * - Zero extra foreground droplet compositing cost when idle (`pressProgress <= 0.01f`).
  */
 @Composable
 fun FloatingNavigationToolbar(
@@ -180,7 +183,7 @@ fun FloatingNavigationToolbar(
         (abs(pillTargetPx - animatedPillOffset) / tabStepPx).coerceIn(0f, 1f)
     } else 0f
     val velocityDeform = if (isDragging && !reducedMotion) {
-        (abs(dragVelocityPx) / 2600f).coerceIn(0f, 0.75f)
+        (abs(dragVelocityPx) / 2400f).coerceIn(0f, 0.85f)
     } else 0f
     val motionStretch = maxOf(travelLag, velocityDeform)
 
@@ -197,20 +200,21 @@ fun FloatingNavigationToolbar(
     val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() &&
         !reducedMotion &&
         appBackdrop != null
-    val glassLayerBackdrop = rememberLayerBackdrop()
+    val tabsLayerBackdrop = rememberLayerBackdrop()
 
-    val outerBlurPx = with(density) { 8.dp.toPx() } * GlassScale
-    val outerRefractionHeightPx = with(density) { 24.dp.toPx() } * GlassScale
-    val outerRefractionAmountPx = with(density) { 24.dp.toPx() } * GlassScale
+    // Clearer outer pill optics: light 3.5dp blur & low milky tint so artwork shines through
+    val outerBlurPx = with(density) { 3.5.dp.toPx() } * GlassScale
+    val outerRefractionHeightPx = with(density) { 20.dp.toPx() } * GlassScale
+    val outerRefractionAmountPx = with(density) { 22.dp.toPx() } * GlassScale
     val outerTint = if (isDark) {
-        Color(0xFF121212).copy(alpha = 0.34f)
+        Color(0xFF101010).copy(alpha = 0.16f)
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.38f)
+        Color(0xFFFAFAFA).copy(alpha = 0.22f)
     }
     val outerHighlight = remember(isDark) {
         Highlight(
             width = 0.75.dp,
-            blurRadius = 0.5.dp,
+            blurRadius = 0.45.dp,
             alpha = if (isDark) 0.85f else 1f,
             style = HighlightStyle.Default(
                 color = Color.White.copy(alpha = if (isDark) 0.42f else 0.78f),
@@ -222,26 +226,26 @@ fun FloatingNavigationToolbar(
     val outerInnerShadow = remember(isDark) {
         InnerShadow(
             radius = 12.dp,
-            offset = androidx.compose.ui.unit.DpOffset(0.dp, 2.dp),
-            color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f),
+            offset = DpOffset(0.dp, 2.dp),
+            color = if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.05f),
             alpha = 1f,
         )
     }
 
-    val indicatorFill = if (isDark) {
-        Color.White.copy(alpha = 0.14f + 0.06f * pressProgress)
+    val restingFill = if (isDark) {
+        Color.White.copy(alpha = 0.14f)
     } else {
-        Color.White.copy(alpha = 0.54f + 0.14f * pressProgress)
+        Color.White.copy(alpha = 0.50f)
     }
     val indicatorTopRim = if (isDark) {
-        Color.White.copy(alpha = 0.45f + 0.25f * pressProgress)
+        Color.White.copy(alpha = 0.48f + 0.32f * pressProgress)
     } else {
-        Color.White.copy(alpha = 0.92f)
+        Color.White.copy(alpha = 0.94f)
     }
     val indicatorBottomRim = if (isDark) {
-        Color.White.copy(alpha = 0.10f)
+        Color.White.copy(alpha = 0.12f)
     } else {
-        Color.Black.copy(alpha = 0.07f)
+        Color.Black.copy(alpha = 0.08f)
     }
 
     val fallbackBg = when {
@@ -268,7 +272,7 @@ fun FloatingNavigationToolbar(
                             backdrop = appBackdrop,
                             shape = { pillShape },
                             effects = {
-                                colorControls(saturation = 1.48f)
+                                colorControls(saturation = 1.55f)
                                 blur(outerBlurPx)
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     lens(
@@ -285,7 +289,6 @@ fun FloatingNavigationToolbar(
                             onDrawSurface = {
                                 drawRect(color = outerTint, size = size)
                             },
-                            exportedBackdrop = glassLayerBackdrop,
                             backdropScale = GlassScale,
                         )
                     } else {
@@ -302,101 +305,46 @@ fun FloatingNavigationToolbar(
                 )
                 .padding(PillInset),
         ) {
+            // 1. Resting optical capsule behind the tabs (fades gently as foreground droplet swells)
             if (tabWidthPx > 0f && rowSize.height > 0) {
                 val lensWidthDp = with(density) { tabWidthPx.toDp() }
                 val lensHeightDp = with(density) { rowSize.height.toDp() }
-                val activeRefractionHeightPx = with(density) { (14f + 8f * pressProgress).dp.toPx() }
-                val activeRefractionAmountPx = with(density) { (12f + 10f * pressProgress).dp.toPx() }
+                val restingAlpha = (1f - pressProgress * 0.85f).coerceIn(0f, 1f)
+                val restingScaleX = (1f + motionStretch * Stretch).coerceAtMost(1.16f)
+                val restingScaleY = (1f - motionStretch * Stretch * Squash).coerceIn(0.90f, 1f)
 
-                val lensScaleX = (1f + pressProgress * PressMagnify + motionStretch * Stretch)
-                    .coerceAtMost(1.16f)
-                val lensScaleY = (1f + pressProgress * PressMagnify - motionStretch * Stretch * Squash)
-                    .coerceIn(0.92f, 1.07f)
-
-                val lensModifier = Modifier
-                    .width(lensWidthDp)
-                    .height(lensHeightDp)
-                    .then(
-                        if (useBackdropGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            Modifier.drawBackdrop(
-                                backdrop = glassLayerBackdrop,
-                                shape = { pillShape },
-                                layerBlock = {
-                                    translationX = animatedPillOffset
-                                    scaleX = lensScaleX
-                                    scaleY = lensScaleY
-                                },
-                                effects = {
-                                    lens(
-                                        refractionHeight = activeRefractionHeightPx,
-                                        refractionAmount = activeRefractionAmountPx,
-                                        depthEffect = true,
-                                        chromaticAberration = true,
-                                    )
-                                },
-                                highlight = {
-                                    Highlight(
-                                        width = (0.65f + 0.35f * pressProgress).dp,
-                                        blurRadius = (0.35f + 0.25f * pressProgress).dp,
-                                        alpha = 0.85f + 0.15f * pressProgress,
-                                        style = HighlightStyle.Default(
-                                            color = indicatorTopRim,
-                                            angle = 45f,
-                                            falloff = 1.05f,
-                                        ),
-                                    )
-                                },
-                                shadow = null,
-                                innerShadow = {
-                                    InnerShadow(
-                                        radius = (8f + 4f * pressProgress).dp,
-                                        offset = androidx.compose.ui.unit.DpOffset(0.dp, 1.5.dp),
-                                        color = if (isDark) {
-                                            Color.White.copy(alpha = 0.08f + 0.06f * pressProgress)
-                                        } else {
-                                            Color.White.copy(alpha = 0.28f + 0.14f * pressProgress)
-                                        },
-                                        alpha = 1f,
-                                    )
-                                },
-                                onDrawSurface = {
-                                    drawRect(color = indicatorFill, size = size)
-                                    val sheenAlpha = (if (isDark) 0.08f else 0.22f) + 0.08f * pressProgress
-                                    drawRect(
-                                        brush = Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = sheenAlpha),
-                                                Color.Transparent,
-                                            ),
-                                        ),
-                                        size = size,
-                                    )
-                                },
-                            )
-                        } else {
-                            Modifier
-                                .graphicsLayer {
-                                    translationX = animatedPillOffset
-                                    scaleX = lensScaleX
-                                    scaleY = lensScaleY
-                                }
-                                .clip(pillShape)
-                                .background(color = indicatorFill, shape = pillShape)
-                                .border(
-                                    width = (0.5f + 0.3f * pressProgress).dp,
-                                    brush = Brush.verticalGradient(listOf(indicatorTopRim, indicatorBottomRim)),
-                                    shape = pillShape,
-                                )
-                        },
-                    )
-
-                Box(modifier = lensModifier)
+                Box(
+                    modifier = Modifier
+                        .width(lensWidthDp)
+                        .height(lensHeightDp)
+                        .graphicsLayer {
+                            translationX = animatedPillOffset
+                            scaleX = restingScaleX
+                            scaleY = restingScaleY
+                            alpha = restingAlpha
+                        }
+                        .clip(pillShape)
+                        .background(color = restingFill, shape = pillShape)
+                        .border(
+                            width = 0.5.dp,
+                            brush = Brush.verticalGradient(listOf(indicatorTopRim, indicatorBottomRim)),
+                            shape = pillShape,
+                        ),
+                )
             }
 
+            // 2. Navigation items row (recorded into tabsLayerBackdrop for droplet magnification)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onSizeChanged { rowSize = it }
+                    .then(
+                        if (useBackdropGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Modifier.layerBackdrop(tabsLayerBackdrop)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .pointerInput(Unit) {
                         val touchSlop = viewConfig.touchSlop
                         awaitEachGesture {
@@ -404,7 +352,7 @@ fun FloatingNavigationToolbar(
                             val step = currentTabStepPx
                             val width = currentTabWidthPx
                             val downIndex = if (step > 0f && width > 0f) {
-                                ((down.position.x) / step)
+                                (down.position.x / step)
                                     .toInt()
                                     .coerceIn(0, currentLastIndex)
                             } else currentSelectedIndex
@@ -422,7 +370,6 @@ fun FloatingNavigationToolbar(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                                 if (!change.pressed) {
-                                    // Pointer released
                                     if (dragStarted && step > 0f) {
                                         val vx = velocityTracker.calculateVelocity().x
                                         val projectedDelta = totalDeltaX + vx * 0.08f
@@ -478,10 +425,9 @@ fun FloatingNavigationToolbar(
                     FloatingNavigationToolbarItem(
                         screen = screen,
                         selected = selected,
-                        pressMagnify = if (selected) pressProgress else 0f,
                         glassSpec = glassSpec,
                         selectedColor = baseContent,
-                        unselectedColor = baseContent.copy(alpha = 0.62f),
+                        unselectedColor = baseContent.copy(alpha = 0.64f),
                         onAccessibilityClick = {
                             hapticManager.performHaptic(HapticType.MEDIUM)
                             onItemClick(screen, isSelected(screen))
@@ -489,6 +435,87 @@ fun FloatingNavigationToolbar(
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+
+            // 3. Foreground magnifying optical droplet (active during press-and-hold / drag only)
+            if (useBackdropGlass &&
+                appBackdrop != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                pressProgress > 0.01f &&
+                tabWidthPx > 0f &&
+                rowSize.height > 0
+            ) {
+                val combinedDropletBackdrop = rememberCombinedBackdrop(appBackdrop, tabsLayerBackdrop)
+                val lensWidthDp = with(density) { tabWidthPx.toDp() }
+                val lensHeightDp = with(density) { rowSize.height.toDp() }
+                val dropletRefractionHeightPx = with(density) { (18f + 10f * pressProgress).dp.toPx() }
+                val dropletRefractionAmountPx = with(density) { (20f + 14f * pressProgress).dp.toPx() }
+                val dropletBulge = 0.26f * pressProgress
+
+                val dropletScaleX = (1f + pressProgress * DropletPressScale + motionStretch * Stretch)
+                    .coerceAtMost(1.36f)
+                val dropletScaleY = (1f + pressProgress * DropletPressScale - motionStretch * Stretch * Squash)
+                    .coerceIn(0.95f, 1.30f)
+
+                Box(
+                    modifier = Modifier
+                        .width(lensWidthDp)
+                        .height(lensHeightDp)
+                        .drawBackdrop(
+                            backdrop = combinedDropletBackdrop,
+                            shape = { pillShape },
+                            layerBlock = {
+                                translationX = animatedPillOffset
+                                scaleX = dropletScaleX
+                                scaleY = dropletScaleY
+                                alpha = pressProgress.coerceIn(0f, 1f)
+                            },
+                            effects = {
+                                dropletMagnify(bulge = dropletBulge)
+                                lens(
+                                    refractionHeight = dropletRefractionHeightPx,
+                                    refractionAmount = dropletRefractionAmountPx,
+                                    depthEffect = true,
+                                    chromaticAberration = true,
+                                )
+                            },
+                            highlight = {
+                                Highlight(
+                                    width = (0.85f + 0.35f * pressProgress).dp,
+                                    blurRadius = 0.5.dp,
+                                    alpha = 0.95f,
+                                    style = HighlightStyle.Default(
+                                        color = Color.White.copy(alpha = if (isDark) 0.72f else 0.95f),
+                                        angle = 45f,
+                                        falloff = 1.0f,
+                                    ),
+                                )
+                            },
+                            shadow = {
+                                Shadow(
+                                    radius = 16.dp,
+                                    color = Color.Black.copy(alpha = if (isDark) 0.28f else 0.14f),
+                                )
+                            },
+                            innerShadow = {
+                                InnerShadow(
+                                    radius = 10.dp,
+                                    offset = DpOffset(0.dp, 1.5.dp),
+                                    color = Color.White.copy(alpha = if (isDark) 0.14f else 0.28f),
+                                    alpha = 1f,
+                                )
+                            },
+                            onDrawSurface = {
+                                // Near-clear crystal interior so magnified artwork & icons stay sharp
+                                val crystalTint = if (isDark) {
+                                    Color.White.copy(alpha = 0.03f)
+                                } else {
+                                    Color.White.copy(alpha = 0.08f)
+                                }
+                                drawRect(color = crystalTint, size = size)
+                            },
+                        ),
+                )
             }
         }
     }
@@ -498,7 +525,6 @@ fun FloatingNavigationToolbar(
 private fun FloatingNavigationToolbarItem(
     screen: Screens,
     selected: Boolean,
-    pressMagnify: Float,
     glassSpec: AnimationSpec<Float>,
     selectedColor: Color,
     unselectedColor: Color,
@@ -513,7 +539,7 @@ private fun FloatingNavigationToolbarItem(
     )
 
     val iconScale by animateFloatAsState(
-        targetValue = (if (selected) 1.07f else 1.0f) + pressMagnify * 0.04f,
+        targetValue = if (selected) 1.07f else 1.0f,
         animationSpec = glassSpec,
         label = "junoNavIconScale",
     )

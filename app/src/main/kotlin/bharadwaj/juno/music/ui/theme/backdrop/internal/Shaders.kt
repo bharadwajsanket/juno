@@ -29,12 +29,12 @@ import org.intellij.lang.annotations.Language
 
 @Language("AGSL")
 private const val RoundedRectSDF = """
-float radiusAt(float2 coord, float4 radii) {
-    if (coord.x >= 0.0) {
-        if (coord.y <= 0.0) return radii.y;
+float radiusAt(float2 centeredCoord, float4 radii) {
+    if (centeredCoord.x >= 0.0) {
+        if (centeredCoord.y <= 0.0) return radii.y;
         else return radii.z;
     } else {
-        if (coord.y <= 0.0) return radii.x;
+        if (centeredCoord.y <= 0.0) return radii.x;
         else return radii.w;
     }
 }
@@ -76,7 +76,7 @@ float circleMap(float x) {
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
     float2 centeredCoord = (coord + offset) - halfSize;
-    float radius = radiusAt(coord, cornerRadii);
+    float radius = radiusAt(centeredCoord, cornerRadii);
     
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
     if (-sd >= refractionHeight) {
@@ -113,7 +113,7 @@ float circleMap(float x) {
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
     float2 centeredCoord = (coord + offset) - halfSize;
-    float radius = radiusAt(coord, cornerRadii);
+    float radius = radiusAt(centeredCoord, cornerRadii);
     
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
     if (-sd >= refractionHeight) {
@@ -179,7 +179,7 @@ $RoundedRectSDF
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
     float2 centeredCoord = coord - halfSize;
-    float radius = radiusAt(coord, cornerRadii);
+    float radius = radiusAt(centeredCoord, cornerRadii);
     
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
@@ -201,7 +201,7 @@ $RoundedRectSDF
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
     float2 centeredCoord = coord - halfSize;
-    float radius = radiusAt(coord, cornerRadii);
+    float radius = radiusAt(centeredCoord, cornerRadii);
     
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
@@ -210,4 +210,25 @@ half4 main(float2 coord) {
     float intensity = pow(abs(d), falloff);
     float t = step(0.0, d);
     return half4(t, t, t, 1.0) * intensity;
+}"""
+
+/**
+ * Spherical dome magnification shader adapted from styropyr0/PrismalAGSL
+ * (`droplet_magnify.agsl`, MIT License) for optical Liquid Glass droplet zoom.
+ */
+@Language("AGSL")
+internal const val DropletMagnifyShaderString = """
+uniform shader content;
+
+uniform float2 size;
+uniform float2 offset;
+uniform float bulge;
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float2 p = (coord + offset) - halfSize;
+    float r = min(length(p / halfSize), 1.0);
+    float dome = sqrt(1.0 - r * r);
+    float scale = 1.0 / (1.0 - bulge * (1.0 - dome));
+    return content.eval(halfSize - offset + p * scale);
 }"""
