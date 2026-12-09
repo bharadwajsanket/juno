@@ -33,13 +33,7 @@ import bharadwaj.juno.music.utils.rememberPreference
  * Inter font family — JUNO's brand typeface.
  * Clean, excellent readability, open source.
  */
-val InterFontFamily = FontFamily(
-    Font(R.font.inter_light, FontWeight.Light),
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
-)
+val InterFontFamily = FontFamily.SansSerif
 
 /** Spacing scale — use these instead of magic-number dp values. */
 object JUNOSpacing {
