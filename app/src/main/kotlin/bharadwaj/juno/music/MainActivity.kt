@@ -194,7 +194,16 @@ import bharadwaj.juno.music.ui.theme.ColorSaver
 import bharadwaj.juno.music.ui.theme.DefaultThemeColor
 import bharadwaj.juno.music.ui.theme.JUNOMotion
 import bharadwaj.juno.music.ui.theme.JTE
+import bharadwaj.juno.music.constants.AdaptiveNavEnabledKey
+import bharadwaj.juno.music.constants.LiquidGlassBlurScaleKey
+import bharadwaj.juno.music.constants.LiquidGlassDispersionKey
+import bharadwaj.juno.music.constants.LiquidGlassEnabledKey
+import bharadwaj.juno.music.constants.LiquidGlassMagnifyKey
+import bharadwaj.juno.music.constants.LiquidGlassOpacityKey
+import bharadwaj.juno.music.constants.LiquidGlassRefractionKey
+import bharadwaj.juno.music.ui.theme.LiquidGlassConfig
 import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
+import bharadwaj.juno.music.ui.theme.LocalLiquidGlassConfig
 import bharadwaj.juno.music.ui.theme.backdrop.backdrops.layerBackdrop
 import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberLayerBackdrop
 import bharadwaj.juno.music.ui.theme.junoMusicTheme
@@ -839,8 +848,32 @@ class MainActivity : ComponentActivity() {
                 val ringtoneViewModel: RingtoneViewModel = viewModel()
                 val ringtoneUiState by ringtoneViewModel.uiState.collectAsState()
                 val hazeState = remember { HazeState() }
+                val (liquidGlassEnabled) = rememberPreference(LiquidGlassEnabledKey, defaultValue = true)
+                val (liquidGlassBlurScale) = rememberPreference(LiquidGlassBlurScaleKey, defaultValue = 1.0f)
+                val (liquidGlassOpacityScale) = rememberPreference(LiquidGlassOpacityKey, defaultValue = 1.0f)
+                val (liquidGlassRefraction) = rememberPreference(LiquidGlassRefractionKey, defaultValue = true)
+                val (liquidGlassDispersion) = rememberPreference(LiquidGlassDispersionKey, defaultValue = true)
+                val (liquidGlassMagnify) = rememberPreference(LiquidGlassMagnifyKey, defaultValue = true)
+                val (adaptiveNavEnabled) = rememberPreference(AdaptiveNavEnabledKey, defaultValue = true)
+                val liquidGlassConfig = remember(
+                    liquidGlassEnabled,
+                    liquidGlassBlurScale,
+                    liquidGlassOpacityScale,
+                    liquidGlassRefraction,
+                    liquidGlassDispersion,
+                    liquidGlassMagnify,
+                ) {
+                    LiquidGlassConfig(
+                        enabled = liquidGlassEnabled,
+                        blurScale = liquidGlassBlurScale,
+                        opacityScale = liquidGlassOpacityScale,
+                        refractionEnabled = liquidGlassRefraction,
+                        dispersionEnabled = liquidGlassDispersion,
+                        magnifyEnabled = liquidGlassMagnify,
+                    )
+                }
                 val adaptiveNavState = rememberAdaptiveNavigationState()
-                LaunchedEffect(currentRoute, playerBottomSheetState.isExpanded) {
+                LaunchedEffect(currentRoute, playerBottomSheetState.isExpanded, adaptiveNavEnabled) {
                     adaptiveNavState.expand()
                 }
                 val windowBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background
@@ -853,6 +886,7 @@ class MainActivity : ComponentActivity() {
 
                 CompositionLocalProvider(
                     LocalAppBackdrop provides appBackdrop,
+                    LocalLiquidGlassConfig provides liquidGlassConfig,
                     LocalAdaptiveNavigationState provides adaptiveNavState,
                     LocalMenuState provides rootMenuState,
                     LocalBottomSheetPageState provides rootBottomSheetPageState,
@@ -986,7 +1020,13 @@ class MainActivity : ComponentActivity() {
                                     },
                                     modifier = Modifier
                                         .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                                        .nestedScroll(adaptiveNavState.nestedScrollConnection)
+                                        .then(
+                                            if (adaptiveNavEnabled) {
+                                                Modifier.nestedScroll(adaptiveNavState.nestedScrollConnection)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                 ) {
                                     navigationBuilder(
                                         navController = navController,

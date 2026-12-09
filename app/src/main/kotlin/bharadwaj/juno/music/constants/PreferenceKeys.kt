@@ -408,6 +408,17 @@ enum class PlayerBackgroundStyle {
     GLOW_ANIMATED,
     APPLE_MUSIC,
     LIVE_MESH,
+    GLASS,
+}
+
+enum class MiniPlayerGestureAction {
+    OPEN_PLAYER,
+    PLAY_PAUSE,
+    NEXT_TRACK,
+    PREVIOUS_TRACK,
+    TOGGLE_LIKE,
+    AUDIO_DEVICE,
+    DISABLED,
 }
 
 val TopSize = stringPreferencesKey("topSize")
@@ -765,4 +776,22 @@ val AmbientCachedWeatherLatKey = doublePreferencesKey("ambient_cached_weather_la
 
 /** Longitude of the location used for the last successful weather fetch. */
 val AmbientCachedWeatherLonKey = doublePreferencesKey("ambient_cached_weather_lon")
+
+// ─── Liquid Glass & Adaptive Navigation ─────────────────────────────────────
+
+val LiquidGlassEnabledKey = booleanPreferencesKey("liquid_glass_enabled")
+val LiquidGlassBlurScaleKey = floatPreferencesKey("liquid_glass_blur_scale")
+val LiquidGlassOpacityKey = floatPreferencesKey("liquid_glass_opacity_scale")
+val LiquidGlassRefractionKey = booleanPreferencesKey("liquid_glass_refraction_enabled")
+val LiquidGlassDispersionKey = booleanPreferencesKey("liquid_glass_dispersion_enabled")
+val LiquidGlassMagnifyKey = booleanPreferencesKey("liquid_glass_magnify_enabled")
+val AdaptiveNavEnabledKey = booleanPreferencesKey("adaptive_nav_enabled")
+
+// ─── Mini-player Gestures ────────────────────────────────────────────────────
+
+val MiniPlayerTapActionKey = stringPreferencesKey("mini_player_tap_action")
+val MiniPlayerDoubleTapActionKey = stringPreferencesKey("mini_player_double_tap_action")
+val MiniPlayerSwipeLeftActionKey = stringPreferencesKey("mini_player_swipe_left_action")
+val MiniPlayerSwipeRightActionKey = stringPreferencesKey("mini_player_swipe_right_action")
+val MiniPlayerLongPressActionKey = stringPreferencesKey("mini_player_long_press_action")
 

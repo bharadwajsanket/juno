@@ -14,7 +14,7 @@ const val CONTENT_TYPE_PLAYLIST = 5
 
 val FloatingToolbarHeight = 68.dp
 val FloatingToolbarHorizontalPadding = 18.dp
-val FloatingToolbarBottomPadding = 8.dp
+val FloatingToolbarBottomPadding = 2.dp
 val NavigationBarHeight = FloatingToolbarHeight
 val SlimNavBarHeight = 68.dp
 val MiniPlayerHeight = 72.dp

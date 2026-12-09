@@ -277,6 +277,84 @@ fun LibraryMixScreen(
         }
     }
 
+    val quickAccessContent: @Composable () -> Unit = {
+        val visibleCount = listOf(showLiked, showDownloaded, showExported, showCached, showUploaded, showTop).count { it } + 1
+        FlowRow(
+            maxItemsInEachRow = 2,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            val itemModifier = Modifier.weight(1f)
+            if (showLiked) {
+                AutoPlaylistButton(
+                    title = stringResource(R.string.liked),
+                    icon = R.drawable.favorite,
+                    iconTint = Color(0xFFE57373),
+                    onClick = { navController.navigate("auto_playlist/liked") },
+                    modifier = itemModifier
+                )
+            }
+            if (showDownloaded) {
+                AutoPlaylistButton(
+                    title = stringResource(R.string.offline),
+                    icon = R.drawable.offline,
+                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    onClick = { navController.navigate("auto_playlist/downloaded") },
+                    modifier = itemModifier
+                )
+            }
+            if (showExported) {
+                AutoPlaylistButton(
+                    title = stringResource(R.string.action_exported),
+                    icon = R.drawable.download,
+                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    onClick = { navController.navigate("auto_playlist/exported") },
+                    modifier = itemModifier
+                )
+            }
+            if (showCached) {
+                AutoPlaylistButton(
+                    title = stringResource(R.string.cached_playlist),
+                    icon = R.drawable.cached,
+                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    onClick = { navController.navigate("cache_playlist/cached") },
+                    modifier = itemModifier
+                )
+            }
+            if (showUploaded) {
+                AutoPlaylistButton(
+                    title = stringResource(R.string.uploaded_playlist),
+                    icon = R.drawable.storage,
+                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    onClick = { navController.navigate("auto_playlist/uploaded") },
+                    modifier = itemModifier
+                )
+            }
+            if (showTop) {
+                AutoPlaylistButton(
+                    title = stringResource(R.string.my_top) + " $topSize",
+                    icon = R.drawable.trending_up,
+                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    onClick = { navController.navigate("top_playlist/$topSize") },
+                    modifier = itemModifier
+                )
+            }
+            AutoPlaylistButton(
+                title = stringResource(R.string.filter_local),
+                icon = R.drawable.snippet_folder,
+                iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                onClick = { navController.navigate("local_songs") },
+                modifier = itemModifier
+            )
+            if (visibleCount % 2 == 1) {
+                Spacer(modifier = itemModifier)
+            }
+        }
+    }
+
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val pullRefreshState = rememberPullToRefreshState()
 
@@ -316,77 +394,7 @@ fun LibraryMixScreen(
                         key = "auto_playlists_grid",
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
-                        FlowRow(
-                            maxItemsInEachRow = 2,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            val itemModifier = Modifier.weight(1f)
-                            if (showLiked) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.liked),
-                                    icon = R.drawable.favorite,
-                                    iconTint = Color(0xFFE57373),
-                                    onClick = { navController.navigate("auto_playlist/liked") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showDownloaded) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.offline),
-                                    icon = R.drawable.offline,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/downloaded") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showExported) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.action_exported),
-                                    icon = R.drawable.download,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/exported") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showCached) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.cached_playlist),
-                                    icon = R.drawable.cached,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("cache_playlist/cached") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showUploaded) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.uploaded_playlist),
-                                    icon = R.drawable.storage,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/uploaded") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showTop) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.my_top) + " $topSize",
-                                    icon = R.drawable.trending_up,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("top_playlist/$topSize") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            AutoPlaylistButton(
-                                title = stringResource(R.string.filter_local),
-                                icon = R.drawable.snippet_folder,
-                                iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                onClick = { navController.navigate("local_songs") },
-                                modifier = itemModifier
-                            )
-                        }
+                        quickAccessContent()
                     }
 
                     item(
@@ -573,77 +581,7 @@ fun LibraryMixScreen(
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
-                        FlowRow(
-                            maxItemsInEachRow = 2,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            val itemModifier = Modifier.weight(1f)
-                            if (showLiked) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.liked),
-                                    icon = R.drawable.favorite,
-                                    iconTint = Color(0xFFE57373),
-                                    onClick = { navController.navigate("auto_playlist/liked") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showDownloaded) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.offline),
-                                    icon = R.drawable.offline,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/downloaded") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showExported) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.action_exported),
-                                    icon = R.drawable.download,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/exported") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showCached) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.cached_playlist),
-                                    icon = R.drawable.cached,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("cache_playlist/cached") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showUploaded) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.uploaded_playlist),
-                                    icon = R.drawable.storage,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("auto_playlist/uploaded") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            if (showTop) {
-                                AutoPlaylistButton(
-                                    title = stringResource(R.string.my_top) + " $topSize",
-                                    icon = R.drawable.trending_up,
-                                    iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                    onClick = { navController.navigate("top_playlist/$topSize") },
-                                    modifier = itemModifier
-                                )
-                            }
-                            AutoPlaylistButton(
-                                title = stringResource(R.string.filter_local),
-                                icon = R.drawable.snippet_folder,
-                                iconTint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-                                onClick = { navController.navigate("local_songs") },
-                                modifier = itemModifier
-                            )
-                        }
+                        quickAccessContent()
                     }
 
                     item(

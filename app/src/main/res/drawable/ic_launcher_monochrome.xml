@@ -1,50 +1,20 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!--
-        JUNO Monochrome Icon — Android 13+ Themed Icon Layer
-        Pure white paths only. No colour. The system applies the theme tint.
-        Same geometry as ic_launcher_foreground.xml.
-    -->
-
-    <!-- 1. Singularity — dark filled inner circle (system will tint to match wallpaper contrast) -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M 54,32 A 22,22 0 1,0 54,76 A 22,22 0 1,0 54,32 Z" />
-
-    <!-- 2. Halo outer glow ring (faint) -->
-    <path
-        android:fillColor="#00000000"
+        android:pathData="M34,37.5 C46,32.5 64,29 76,30 C83,30.6 84,33.5 76,36.5"
+        android:strokeWidth="2.0"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
-        android:strokeAlpha="0.18"
         android:strokeLineCap="round"
-        android:pathData="M 54,30 A 24,24 0 1,0 54,78 A 24,24 0 1,0 54,30 Z" />
-
-    <!-- 3. Halo main ring -->
+        android:fillColor="#00000000" />
     <path
-        android:fillColor="#00000000"
+        android:pathData="M62,25.5 A5.5,5.5 0 1,1 56.5,31 A5.5,5.5 0 0,1 62,25.5 Z"
+        android:strokeWidth="2.0"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.2"
-        android:strokeLineCap="round"
-        android:pathData="M 54,32 A 22,22 0 1,0 54,76 A 22,22 0 1,0 54,32 Z" />
-
-    <!-- 4. Halo inner highlight -->
+        android:fillColor="#00000000" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="0.8"
-        android:strokeAlpha="0.50"
-        android:strokeLineCap="round"
-        android:pathData="M 54,33.5 A 20.5,20.5 0 1,0 54,74.5 A 20.5,20.5 0 1,0 54,33.5 Z" />
-
-    <!-- 5. Orbit satellite dot at ~1 o'clock -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M 73.05,40.7 A 3.0,3.0 0 1,0 73.05,46.7 A 3.0,3.0 0 1,0 73.05,40.7 Z" />
-
+        android:pathData="M71,39 L71,58 C71,69.5 61,76.5 47,76.5 C38,76.5 33,72.5 33,67 C33,60.5 40,56.5 49,58.5 C57,60.2 63,65.5 64.5,71 C67,67.5 67.5,62 67.5,56 L67.5,42 Z"
+        android:fillColor="#FFFFFF" />
 </vector>

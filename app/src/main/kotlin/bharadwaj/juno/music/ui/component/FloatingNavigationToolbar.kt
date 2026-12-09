@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,11 +77,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import bharadwaj.juno.music.constants.FloatingToolbarBottomPadding
 import bharadwaj.juno.music.constants.FloatingToolbarHeight
 import bharadwaj.juno.music.ui.screens.Screens
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlassPress
 import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
+import bharadwaj.juno.music.ui.theme.LocalLiquidGlassConfig
 import bharadwaj.juno.music.ui.theme.backdrop.backdrops.layerBackdrop
 import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberCombinedBackdrop
 import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberLayerBackdrop
@@ -101,7 +104,6 @@ import kotlin.math.roundToInt
 
 private val PillInset = 4.dp
 private val NavBarGutter = 18.dp
-private val NavBarLift = 6.dp
 private val CompactCircleSize = 54.dp
 private val TabVerticalPadding = 7.dp
 private val TabIconSize = 23.dp
@@ -225,18 +227,22 @@ fun FloatingNavigationToolbar(
     }
 
     val appBackdrop = LocalAppBackdrop.current
-    val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() &&
+    val glassConfig = LocalLiquidGlassConfig.current
+    val useBackdropGlass = glassConfig.enabled &&
+        JunoLiquidGlass.isRealTimeBlurSupported() &&
         !reducedMotion &&
         appBackdrop != null
     val tabsLayerBackdrop = rememberLayerBackdrop()
 
-    val outerBlurPx = with(density) { 3.5.dp.toPx() } * GlassScale
+    val blurScale = glassConfig.blurScale.coerceIn(0.25f, 2.0f)
+    val opacityScale = glassConfig.opacityScale.coerceIn(0.4f, 1.8f)
+    val outerBlurPx = with(density) { (3.5f * blurScale).dp.toPx() } * GlassScale
     val outerRefractionHeightPx = with(density) { 20.dp.toPx() } * GlassScale
     val outerRefractionAmountPx = with(density) { 22.dp.toPx() } * GlassScale
     val outerTint = if (isDark) {
-        Color(0xFF101010).copy(alpha = 0.16f)
+        Color(0xFF101010).copy(alpha = (0.16f * opacityScale).coerceIn(0.04f, 0.85f))
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.22f)
+        Color(0xFFFAFAFA).copy(alpha = (0.22f * opacityScale).coerceIn(0.06f, 0.88f))
     }
     val outerHighlight = remember(isDark) {
         Highlight(
@@ -289,12 +295,12 @@ fun FloatingNavigationToolbar(
                 effects = {
                     colorControls(saturation = 1.55f)
                     blur(outerBlurPx)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && glassConfig.refractionEnabled) {
                         lens(
                             refractionHeight = outerRefractionHeightPx,
                             refractionAmount = outerRefractionAmountPx,
                             depthEffect = true,
-                            chromaticAberration = true,
+                            chromaticAberration = glassConfig.dispersionEnabled,
                         )
                     }
                 },
@@ -326,7 +332,7 @@ fun FloatingNavigationToolbar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = NavBarGutter)
-            .padding(bottom = NavBarLift),
+            .padding(bottom = FloatingToolbarBottomPadding),
     ) {
         val maxContainerWidth = if (maxWidth > 420.dp) 420.dp else maxWidth
         val morphWidth = lerp(maxContainerWidth, CompactCircleSize, compactProgress)
@@ -369,6 +375,7 @@ fun FloatingNavigationToolbar(
 
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.CenterStart)
                                     .padding(PillInset)
                                     .width(lensWidthDp)
                                     .height(lensHeightDp)
@@ -390,7 +397,7 @@ fun FloatingNavigationToolbar(
 
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
                                 .padding(PillInset)
                                 .onSizeChanged { rowSize = it }
                                 .then(
@@ -513,6 +520,7 @@ fun FloatingNavigationToolbar(
 
                             Box(
                                 modifier = Modifier
+                                    .align(Alignment.CenterStart)
                                     .padding(PillInset)
                                     .zIndex(1f)
                                     .width(lensWidthDp)
@@ -527,13 +535,17 @@ fun FloatingNavigationToolbar(
                                             alpha = pressProgress.coerceIn(0f, 1f)
                                         },
                                         effects = {
-                                            dropletMagnify(bulge = dropletBulge)
-                                            lens(
-                                                refractionHeight = dropletRefractionHeightPx,
-                                                refractionAmount = dropletRefractionAmountPx,
-                                                depthEffect = true,
-                                                chromaticAberration = true,
-                                            )
+                                            if (glassConfig.magnifyEnabled) {
+                                                dropletMagnify(bulge = dropletBulge)
+                                            }
+                                            if (glassConfig.refractionEnabled) {
+                                                lens(
+                                                    refractionHeight = dropletRefractionHeightPx,
+                                                    refractionAmount = dropletRefractionAmountPx,
+                                                    depthEffect = true,
+                                                    chromaticAberration = glassConfig.dispersionEnabled,
+                                                )
+                                            }
                                         },
                                         highlight = {
                                             Highlight(
@@ -670,6 +682,7 @@ private fun FloatingNavigationToolbarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
+            .fillMaxHeight()
             .clip(RoundedCornerShape(percent = 50))
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
@@ -678,8 +691,7 @@ private fun FloatingNavigationToolbarItem(
                     onAccessibilityClick()
                     true
                 }
-            }
-            .padding(vertical = TabVerticalPadding),
+            },
     ) {
         Icon(
             painter = painterResource(if (selected) screen.iconIdActive else screen.iconIdInactive),

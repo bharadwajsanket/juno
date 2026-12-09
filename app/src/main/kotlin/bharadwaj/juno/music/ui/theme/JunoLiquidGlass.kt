@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -65,6 +66,21 @@ val LocalAppBackdrop = staticCompositionLocalOf<Backdrop?> { null }
  * the blurred glass layer beneath it.
  */
 val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * User-tunable Liquid Glass rendering configuration provided once at app root.
+ */
+@Immutable
+data class LiquidGlassConfig(
+    val enabled: Boolean = true,
+    val blurScale: Float = 1.0f,
+    val opacityScale: Float = 1.0f,
+    val refractionEnabled: Boolean = true,
+    val dispersionEnabled: Boolean = true,
+    val magnifyEnabled: Boolean = true,
+)
+
+val LocalLiquidGlassConfig = staticCompositionLocalOf { LiquidGlassConfig() }
 
 /**
  * Material hierarchy for JUNO's Liquid Glass surfaces.
@@ -224,19 +240,22 @@ object JunoLiquidGlass {
     ): Modifier {
         val backdrop = LocalAppBackdrop.current
         val reducedMotion = isReducedMotionEnabled()
-        if (!isRealTimeBlurSupported() || backdrop == null || reducedMotion) {
+        val config = LocalLiquidGlassConfig.current
+        if (!config.enabled || !isRealTimeBlurSupported() || backdrop == null || reducedMotion) {
             return lightweightSurface(shape = shape, pureBlack = false, isDark = isDark)
         }
 
         val preset = presetFor(level)
         val exportedBackdrop = LocalGlassExport.current
         val density = LocalDensity.current
-        val blurPx = with(density) { preset.blurDp.dp.toPx() } * GLASS_RESOLUTION_SCALE
+        val blurScale = config.blurScale.coerceIn(0.25f, 2.0f)
+        val opacityScale = config.opacityScale.coerceIn(0.4f, 1.8f)
+        val blurPx = with(density) { (preset.blurDp * blurScale).dp.toPx() } * GLASS_RESOLUTION_SCALE
         val lensHeightPx = with(density) { (preset.refractionHeightDp + 6f * pressProgress).dp.toPx() } * GLASS_RESOLUTION_SCALE
         val lensAmountPx = with(density) { (preset.refractionAmountDp + 8f * pressProgress).dp.toPx() } * GLASS_RESOLUTION_SCALE
 
         val themeTint = if (isDark) Color(0xFF101010) else Color(0xFFFAFAFA)
-        val tintAlpha = if (isDark) preset.darkTintAlpha else preset.lightTintAlpha
+        val tintAlpha = ((if (isDark) preset.darkTintAlpha else preset.lightTintAlpha) * opacityScale).coerceIn(0.04f, 0.92f)
         val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = tintAlpha)
 
         val highlightAlpha = (if (isDark) preset.darkHighlightAlpha else preset.lightHighlightAlpha) +
@@ -265,15 +284,17 @@ object JunoLiquidGlass {
                 colorControls(saturation = preset.saturation)
                 blur(blurPx)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    if (enableMagnify && pressProgress > 0.01f) {
+                    if (enableMagnify && config.magnifyEnabled && pressProgress > 0.01f) {
                         dropletMagnify(bulge = 0.18f * pressProgress)
                     }
-                    lens(
-                        refractionHeight = lensHeightPx,
-                        refractionAmount = lensAmountPx,
-                        depthEffect = true,
-                        chromaticAberration = preset.chromaticAberration,
-                    )
+                    if (config.refractionEnabled) {
+                        lens(
+                            refractionHeight = lensHeightPx,
+                            refractionAmount = lensAmountPx,
+                            depthEffect = true,
+                            chromaticAberration = preset.chromaticAberration && config.dispersionEnabled,
+                        )
+                    }
                 }
             },
             highlight = { highlight },

@@ -32,6 +32,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,6 +117,12 @@ import bharadwaj.juno.music.R
 import bharadwaj.juno.music.constants.CropAlbumArtKey
 import bharadwaj.juno.music.constants.DarkModeKey
 import bharadwaj.juno.music.constants.MiniPlayerBackgroundStyleKey
+import bharadwaj.juno.music.constants.MiniPlayerDoubleTapActionKey
+import bharadwaj.juno.music.constants.MiniPlayerGestureAction
+import bharadwaj.juno.music.constants.MiniPlayerLongPressActionKey
+import bharadwaj.juno.music.constants.MiniPlayerSwipeLeftActionKey
+import bharadwaj.juno.music.constants.MiniPlayerSwipeRightActionKey
+import bharadwaj.juno.music.constants.MiniPlayerTapActionKey
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.lerp
 import bharadwaj.juno.music.constants.FloatingToolbarBottomPadding
@@ -300,6 +307,46 @@ private fun NewMiniPlayer(
 
     val swipeSensitivity by rememberPreference(SwipeSensitivityKey, 0.50f)
     val swipeThumbnailPref by rememberPreference(SwipeThumbnailKey, true)
+    val tapAction by rememberEnumPreference(MiniPlayerTapActionKey, MiniPlayerGestureAction.OPEN_PLAYER)
+    val doubleTapAction by rememberEnumPreference(MiniPlayerDoubleTapActionKey, MiniPlayerGestureAction.DISABLED)
+    val swipeLeftAction by rememberEnumPreference(MiniPlayerSwipeLeftActionKey, MiniPlayerGestureAction.NEXT_TRACK)
+    val swipeRightAction by rememberEnumPreference(MiniPlayerSwipeRightActionKey, MiniPlayerGestureAction.PREVIOUS_TRACK)
+    val longPressAction by rememberEnumPreference(MiniPlayerLongPressActionKey, MiniPlayerGestureAction.AUDIO_DEVICE)
+
+    val hapticManager = remember { HapticManager.getInstance(context) }
+    val executeMiniPlayerGesture: (MiniPlayerGestureAction) -> Unit = { action ->
+        when (action) {
+            MiniPlayerGestureAction.OPEN_PLAYER -> {
+                hapticManager.performHaptic(HapticType.LIGHT)
+                onExpand()
+            }
+            MiniPlayerGestureAction.PLAY_PAUSE -> {
+                hapticManager.performHaptic(HapticType.MEDIUM)
+                playerConnection.togglePlayPause()
+            }
+            MiniPlayerGestureAction.NEXT_TRACK -> {
+                if (canSkipNext) {
+                    hapticManager.performHaptic(HapticType.MEDIUM)
+                    playerConnection.seekToNext()
+                }
+            }
+            MiniPlayerGestureAction.PREVIOUS_TRACK -> {
+                if (canSkipPrevious) {
+                    hapticManager.performHaptic(HapticType.MEDIUM)
+                    playerConnection.seekToPrevious()
+                }
+            }
+            MiniPlayerGestureAction.TOGGLE_LIKE -> {
+                hapticManager.performHaptic(HapticType.LIGHT)
+                playerConnection.toggleLike()
+            }
+            MiniPlayerGestureAction.AUDIO_DEVICE -> {
+                hapticManager.performHaptic(HapticType.MEDIUM)
+                showAudioDeviceBottomSheet = true
+            }
+            MiniPlayerGestureAction.DISABLED -> Unit
+        }
+    }
     
     val isListenTogetherGuest = false
     val swipeThumbnail = swipeThumbnailPref
@@ -332,8 +379,11 @@ private fun NewMiniPlayer(
         onGradientColorsChange = onGradientColorsChange
     )
     
-    val isDynamicBackground = miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
-    val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() && LocalAppBackdrop.current != null
+    val isDynamicBackground = miniPlayerBackground != PlayerBackgroundStyle.DEFAULT &&
+        miniPlayerBackground != PlayerBackgroundStyle.GLASS
+    val useBackdropGlass = miniPlayerBackground == PlayerBackgroundStyle.GLASS &&
+        JunoLiquidGlass.isRealTimeBlurSupported() &&
+        LocalAppBackdrop.current != null
     val useDynamicSurfaceColors = isDynamicBackground && !useBackdropGlass
     val opacity = if (useDarkTheme) 0.97f else 1.0f
     val backgroundColor = (if (pureBlack && useDarkTheme) Color.Black else MaterialTheme.colorScheme.surfaceContainer).copy(alpha = opacity)
@@ -356,88 +406,91 @@ private fun NewMiniPlayer(
     )
     val currentMiniHeight = lerp(MiniPlayerHeight, 56.dp, compactProgress)
     val currentHorizontalMargin = lerp(18.dp, 18.dp + 54.dp + 10.dp, compactProgress)
-    val compactSlideDownDp = FloatingToolbarHeight + FloatingToolbarBottomPadding + MiniPlayerBottomSpacing + MiniPlayerHeight - 61.dp
+    val compactSlideDownDp = FloatingToolbarHeight + FloatingToolbarBottomPadding + MiniPlayerBottomSpacing + MiniPlayerHeight - (FloatingToolbarBottomPadding + 55.dp)
     val currentArtSize = lerp(48.dp, 40.dp, compactProgress)
     val currentRowPadH = lerp(12.dp, 8.dp, compactProgress)
     val currentRowPadV = lerp(8.dp, 6.dp, compactProgress)
 
+    // Outer container is layout-only (no pointerInput/clickable) so former bounds never intercept touches
     Box(
         modifier = modifier
             .fillMaxWidth()
             .wrapContentWidth(Alignment.CenterHorizontally)
             .widthIn(max = 420.dp)
             .height(MiniPlayerHeight)
-            .graphicsLayer {
-                translationY = compactSlideDownDp.toPx() * compactProgress
-            }
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = currentHorizontalMargin)
-            .let { baseModifier ->
-                if (swipeThumbnail) {
-                    baseModifier.pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                dragStartTime = System.currentTimeMillis()
-                                totalDragDistance = 0f
-                            },
-                            onDragCancel = {
-                                coroutineScope.launch {
-                                    offsetXAnimatable.animateTo(0f, animationSpec)
-                                }
-                            },
-                            onHorizontalDrag = { _, dragAmount ->
-                                val adjustedDragAmount =
-                                    if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
-                                val canSkipPrevious = playerConnection.canSkipPrevious.value || playerConnection.player.hasPreviousMediaItem()
-                                val canSkipNext = playerConnection.canSkipNext.value || playerConnection.player.hasNextMediaItem()
-                                val tryingToSwipeRight = adjustedDragAmount > 0
-                                val tryingToSwipeLeft = adjustedDragAmount < 0
-                                val allowLeft = tryingToSwipeLeft && canSkipNext
-                                val allowRight = tryingToSwipeRight && canSkipPrevious
-
-                                val canReturnToCenter =
-                                    (tryingToSwipeRight && !canSkipPrevious && offsetXAnimatable.value < 0) ||
-                                            (tryingToSwipeLeft && !canSkipNext && offsetXAnimatable.value > 0)
-
-                                if (allowLeft || allowRight || canReturnToCenter) {
-                                    totalDragDistance += kotlin.math.abs(adjustedDragAmount)
-                                    coroutineScope.launch {
-                                        offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
-                                    }
-                                }
-                            },
-                            onDragEnd = {
-                                val dragDuration = System.currentTimeMillis() - dragStartTime
-                                val velocity = if (dragDuration > 0) totalDragDistance / dragDuration else 0f
-                                val currentOffset = offsetXAnimatable.value
-                                val minDistanceThreshold = 180f // ~60dp minimum threshold to prevent accidental skips
-                                val velocityThreshold = (swipeSensitivity * -8.25f) + 8.5f
-
-                                val shouldChangeSong = (kotlin.math.abs(currentOffset) > minDistanceThreshold && velocity > velocityThreshold) ||
-                                    (kotlin.math.abs(currentOffset) > autoSwipeThreshold)
-
-                                if (shouldChangeSong) {
-                                    if (currentOffset > 0) {
-                                        playerConnection.seekToPrevious()
-                                    } else {
-                                        playerConnection.seekToNext()
-                                    }
-                                }
-                                coroutineScope.launch {
-                                    offsetXAnimatable.animateTo(0f, animationSpec)
-                                }
-                            }
-                        )
-                    }
-                } else baseModifier
-            }
     ) {
         Box(
             modifier = Modifier
+                .padding(horizontal = currentHorizontalMargin)
                 .then(if (isTabletLandscape) Modifier.width(480.dp).align(Alignment.Center) else Modifier.fillMaxWidth())
                 .height(currentMiniHeight)
                 .align(Alignment.TopCenter)
-                .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
+                .offset {
+                    IntOffset(
+                        x = offsetXAnimatable.value.roundToInt(),
+                        y = (compactSlideDownDp.toPx() * compactProgress).roundToInt(),
+                    )
+                }
+                .let { baseModifier ->
+                    if (swipeThumbnail) {
+                        baseModifier.pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    dragStartTime = System.currentTimeMillis()
+                                    totalDragDistance = 0f
+                                },
+                                onDragCancel = {
+                                    coroutineScope.launch {
+                                        offsetXAnimatable.animateTo(0f, animationSpec)
+                                    }
+                                },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    val adjustedDragAmount =
+                                        if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
+                                    val canSkipPrevious = playerConnection.canSkipPrevious.value || playerConnection.player.hasPreviousMediaItem()
+                                    val canSkipNext = playerConnection.canSkipNext.value || playerConnection.player.hasNextMediaItem()
+                                    val tryingToSwipeRight = adjustedDragAmount > 0
+                                    val tryingToSwipeLeft = adjustedDragAmount < 0
+                                    val allowLeft = tryingToSwipeLeft && canSkipNext
+                                    val allowRight = tryingToSwipeRight && canSkipPrevious
+
+                                    val canReturnToCenter =
+                                        (tryingToSwipeRight && !canSkipPrevious && offsetXAnimatable.value < 0) ||
+                                                (tryingToSwipeLeft && !canSkipNext && offsetXAnimatable.value > 0)
+
+                                    if (allowLeft || allowRight || canReturnToCenter) {
+                                        totalDragDistance += kotlin.math.abs(adjustedDragAmount)
+                                        coroutineScope.launch {
+                                            offsetXAnimatable.snapTo(offsetXAnimatable.value + adjustedDragAmount)
+                                        }
+                                    }
+                                },
+                                onDragEnd = {
+                                    val dragDuration = System.currentTimeMillis() - dragStartTime
+                                    val velocity = if (dragDuration > 0) totalDragDistance / dragDuration else 0f
+                                    val currentOffset = offsetXAnimatable.value
+                                    val minDistanceThreshold = 180f // ~60dp minimum threshold to prevent accidental skips
+                                    val velocityThreshold = (swipeSensitivity * -8.25f) + 8.5f
+
+                                    val shouldChangeSong = (kotlin.math.abs(currentOffset) > minDistanceThreshold && velocity > velocityThreshold) ||
+                                        (kotlin.math.abs(currentOffset) > autoSwipeThreshold)
+
+                                    if (shouldChangeSong) {
+                                        if (currentOffset > 0) {
+                                            executeMiniPlayerGesture(swipeRightAction)
+                                        } else {
+                                            executeMiniPlayerGesture(swipeLeftAction)
+                                        }
+                                    }
+                                    coroutineScope.launch {
+                                        offsetXAnimatable.animateTo(0f, animationSpec)
+                                    }
+                                }
+                            )
+                        }
+                    } else baseModifier
+                }
                 .then(
                     if (useBackdropGlass) {
                         val glassTint = if (isDynamicBackground && gradientColors.isNotEmpty()) {
@@ -474,10 +527,19 @@ private fun NewMiniPlayer(
                             )
                     }
                 )
-                .physicalClickable(
-                    hapticType = HapticType.LIGHT,
-                    onClick = onExpand
-                )
+                .pointerInput(tapAction, doubleTapAction, longPressAction) {
+                    detectTapGestures(
+                        onTap = if (tapAction != MiniPlayerGestureAction.DISABLED) {
+                            { executeMiniPlayerGesture(tapAction) }
+                        } else null,
+                        onDoubleTap = if (doubleTapAction != MiniPlayerGestureAction.DISABLED) {
+                            { executeMiniPlayerGesture(doubleTapAction) }
+                        } else null,
+                        onLongPress = if (longPressAction != MiniPlayerGestureAction.DISABLED) {
+                            { executeMiniPlayerGesture(longPressAction) }
+                        } else null,
+                    )
+                }
         ) {
             if (!useBackdropGlass) {
                 MiniPlayerBackgroundLayer(

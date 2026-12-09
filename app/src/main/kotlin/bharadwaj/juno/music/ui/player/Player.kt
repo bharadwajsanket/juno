@@ -328,11 +328,11 @@ fun BottomSheetPlayer(
 
     val enableCanvas by rememberPreference(CanvasThumbnailAnimationKey, true)
 
-    val shouldUseDarkButtonColors = remember(playerBackground, useDarkTheme) {
-        when (playerBackground) {
-            PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.LIVE_MESH -> true
-            PlayerBackgroundStyle.DEFAULT -> useDarkTheme
-        }
+    val isLightPlayerSurface = !useDarkTheme && !isLocalMedia &&
+        playerBackground !in listOf(PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.LIVE_MESH)
+
+    val shouldUseDarkButtonColors = remember(isLightPlayerSurface) {
+        !isLightPlayerSurface
     }
     val isPlaying by playerConnection.isPlaying.collectAsState()
     
@@ -360,12 +360,7 @@ fun BottomSheetPlayer(
         if (window != null && state.isExpanded) {
             val insetsController = WindowCompat.getInsetsController(window, window.decorView)
             
-            val isLocal = mediaMetadata?.id?.isLocalMediaId() == true
-            if (isLocal || playerBackground in listOf(PlayerBackgroundStyle.BLUR, PlayerBackgroundStyle.GRADIENT, PlayerBackgroundStyle.GLOW_ANIMATED, PlayerBackgroundStyle.APPLE_MUSIC, PlayerBackgroundStyle.LIVE_MESH)) {
-                insetsController.isAppearanceLightStatusBars = false
-            } else {
-                insetsController.isAppearanceLightStatusBars = !useDarkTheme
-            }
+            insetsController.isAppearanceLightStatusBars = isLightPlayerSurface
 
             if (keepScreenOn && state.isExpanded)
                 window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -561,6 +556,7 @@ fun BottomSheetPlayer(
         targetValue = when {
             isLocalMedia -> Color.White
             playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onBackground
+            isLightPlayerSurface -> Color(0xFF16161A)
             else -> Color.White
         },
         label = "TextBackgroundColor"
@@ -570,6 +566,7 @@ fun BottomSheetPlayer(
         targetValue = when {
             isLocalMedia -> Color.Black
             playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surface
+            isLightPlayerSurface -> Color.White
             else -> Color.Black
         },
         label = "icBackgroundColor"
@@ -631,12 +628,7 @@ fun BottomSheetPlayer(
     }
 
     val (textButtonColor, iconButtonColor) = when {
-        isLocalMedia ||
-        playerBackground == PlayerBackgroundStyle.BLUR || 
-        playerBackground == PlayerBackgroundStyle.GRADIENT ||
-        playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED ||
-        playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
-        playerBackground == PlayerBackgroundStyle.LIVE_MESH -> {
+        !isLightPlayerSurface && playerBackground != PlayerBackgroundStyle.DEFAULT -> {
             when (playerButtonsStyle) {
                 PlayerButtonsStyle.DEFAULT -> Pair(Color.White, Color.Black)
                 PlayerButtonsStyle.PRIMARY -> Pair(
@@ -653,7 +645,7 @@ fun BottomSheetPlayer(
             when (playerButtonsStyle) {
                 PlayerButtonsStyle.DEFAULT ->
                     if (useDarkTheme) Pair(Color.White, Color.Black)
-                    else Pair(Color.Black, Color.White)
+                    else Pair(Color(0xFF1A1A1E), Color.White)
                 PlayerButtonsStyle.PRIMARY -> Pair(
                     MaterialTheme.colorScheme.primary,
                     MaterialTheme.colorScheme.onPrimary
@@ -870,7 +862,13 @@ fun BottomSheetPlayer(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .background(Color.Black.copy(alpha = 0.3f))
+                                            .background(
+                                                if (isLightPlayerSurface) {
+                                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+                                                } else {
+                                                    Color.Black.copy(alpha = 0.30f)
+                                                }
+                                            )
                                     )
                                 }
                             }
@@ -895,7 +893,7 @@ fun BottomSheetPlayer(
                                     arrayOf(
                                         0.0f to colors[0],
                                         0.6f to colors[0].copy(alpha = 0.7f),
-                                        1.0f to Color.Black
+                                        1.0f to if (isLightPlayerSurface) MaterialTheme.colorScheme.surface else Color.Black
                                     )
                                 }
                                 Box(
@@ -903,6 +901,13 @@ fun BottomSheetPlayer(
                                         .fillMaxSize()
                                         .alpha(backgroundAlpha)
                                         .background(Brush.verticalGradient(colorStops = gradientColorStops))
+                                        .then(
+                                            if (isLightPlayerSurface) {
+                                                Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.50f))
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .background(Color.Black.copy(alpha = 0.2f))
                                 )
                             }
@@ -1313,7 +1318,7 @@ fun BottomSheetPlayer(
                             }
                         }
                     }
-                    PlayerBackgroundStyle.DEFAULT -> {
+                    PlayerBackgroundStyle.DEFAULT, PlayerBackgroundStyle.GLASS -> {
                         
                     }
                 }
@@ -1580,11 +1585,11 @@ fun BottomSheetPlayer(
                                 scaleY = dlScale
                             }
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .border(
-                                width = 0.8.dp,
-                                color = Color.White.copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(16.dp)
+                            .liquidGlass(
+                                shape = RoundedCornerShape(16.dp),
+                                level = GlassLevel.Subtle,
+                                isDark = !isLightPlayerSurface,
+                                pressProgress = if (isDlPressed) 1f else 0f,
                             )
                             .clickable(
                                 interactionSource = dlInteraction,
@@ -1620,7 +1625,7 @@ fun BottomSheetPlayer(
                         if (isDownloading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = Color.White,
+                                color = TextBackgroundColor,
                                 strokeWidth = 2.dp
                             )
                         } else {
@@ -1629,7 +1634,7 @@ fun BottomSheetPlayer(
                                     if (isDownloaded) R.drawable.offline else R.drawable.download
                                 ),
                                 contentDescription = "Download",
-                                tint = Color.White,
+                                tint = TextBackgroundColor,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -1653,16 +1658,12 @@ fun BottomSheetPlayer(
                                 scaleY = favScale
                             }
                             .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isLiked) Color(0xFFFF4081).copy(alpha = 0.22f)
-                                else Color.White.copy(alpha = 0.15f),
-                                RoundedCornerShape(16.dp)
-                            )
-                            .border(
-                                width = 0.8.dp,
-                                color = if (isLiked) Color(0xFFFF4081).copy(alpha = 0.55f)
-                                       else Color.White.copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(16.dp)
+                            .liquidGlass(
+                                shape = RoundedCornerShape(16.dp),
+                                level = GlassLevel.Subtle,
+                                surfaceTint = if (isLiked) Color(0xFFFF4081).copy(alpha = 0.22f) else null,
+                                isDark = !isLightPlayerSurface,
+                                pressProgress = if (isFavPressed) 1f else 0f,
                             )
                             .clickable(
                                 interactionSource = favInteraction,
@@ -1678,7 +1679,7 @@ fun BottomSheetPlayer(
                                 if (isLiked) R.drawable.favorite else R.drawable.favorite_border
                             ),
                             contentDescription = "Like",
-                            tint = if (isLiked) Color(0xFFFF4081) else Color.White,
+                            tint = if (isLiked) Color(0xFFFF4081) else TextBackgroundColor,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -1700,11 +1701,11 @@ fun BottomSheetPlayer(
                                 scaleY = moreScale
                             }
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .border(
-                                width = 0.8.dp,
-                                color = Color.White.copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(16.dp)
+                            .liquidGlass(
+                                shape = RoundedCornerShape(16.dp),
+                                level = GlassLevel.Subtle,
+                                isDark = !isLightPlayerSurface,
+                                pressProgress = if (isMorePressed) 1f else 0f,
                             )
                             .clickable(
                                 interactionSource = moreInteraction,
@@ -1733,7 +1734,7 @@ fun BottomSheetPlayer(
                         Icon(
                             painter = painterResource(R.drawable.more_vert),
                             contentDescription = stringResource(R.string.more_options),
-                            tint = Color.White,
+                            tint = TextBackgroundColor,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -1817,7 +1818,7 @@ fun BottomSheetPlayer(
                                     .liquidGlass(
                                         shape = CircleShape,
                                         level = GlassLevel.Secondary,
-                                        isDark = !shouldUseDarkButtonColors,
+                                        isDark = !isLightPlayerSurface,
                                         pressProgress = if (isPrevPressed) 1f else 0f,
                                     )
                                     .clickable(
@@ -1878,8 +1879,12 @@ fun BottomSheetPlayer(
                                     .liquidGlass(
                                         shape = playPauseCapsuleShape,
                                         level = GlassLevel.Primary,
-                                        surfaceTint = Color.White.copy(alpha = if (shouldUseDarkButtonColors) 0.72f else 0.22f),
-                                        isDark = !shouldUseDarkButtonColors,
+                                        surfaceTint = if (isLightPlayerSurface) {
+                                            Color.White.copy(alpha = 0.56f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.24f)
+                                        },
+                                        isDark = !isLightPlayerSurface,
                                         pressProgress = if (isPlayPressed) 1f else 0f,
                                         enableMagnify = true,
                                     )
@@ -1916,7 +1921,7 @@ fun BottomSheetPlayer(
                                     Icon(
                                         painter = painterResource(targetIcon),
                                         contentDescription = null,
-                                        tint = if (shouldUseDarkButtonColors) Color.Black else Color.White,
+                                        tint = if (isLightPlayerSurface) Color(0xFF16161A) else Color.White,
                                         modifier = Modifier.size(34.dp)
                                     )
                                 }
@@ -1950,7 +1955,7 @@ fun BottomSheetPlayer(
                                     .liquidGlass(
                                         shape = CircleShape,
                                         level = GlassLevel.Secondary,
-                                        isDark = !shouldUseDarkButtonColors,
+                                        isDark = !isLightPlayerSurface,
                                         pressProgress = if (isNextPressed) 1f else 0f,
                                     )
                                     .clickable(
@@ -2000,7 +2005,7 @@ fun BottomSheetPlayer(
                                         shape = CircleShape,
                                         level = GlassLevel.Subtle,
                                         surfaceTint = if (isActive) activeColor.copy(alpha = 0.24f) else null,
-                                        isDark = !shouldUseDarkButtonColors,
+                                        isDark = !isLightPlayerSurface,
                                         pressProgress = if (isPressed) 1f else 0f,
                                     )
                                     .clickable(
@@ -3188,6 +3193,7 @@ fun BottomSheetPlayer(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                     Modifier
+                        .nestedScroll(state.preUpPostDownNestedScrollConnection)
                         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
                         .padding(bottom = bottomPadding)
                         .animateContentSize(),

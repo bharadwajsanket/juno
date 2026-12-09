@@ -1,83 +1,30 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!--
-        JUNO Brand Identity — Singularity × Halo × Orbit
-        Viewport: 108×108dp (Android adaptive icon standard)
-        Safe zone: central 72dp circle (18dp inset each side)
-        All logo elements are drawn within the safe zone.
-
-        Layers (bottom to top):
-          1. Singularity — near-black filled inner circle
-          2. Halo outer glow — wide faint ring stroke
-          3. Halo main ring — primary luminous purple stroke
-          4. Halo inner highlight — thin bright inner edge stroke
-          5. Orbit satellite — white filled dot at ~1 o'clock
-
-        The "splash_group" name enables ic_splash_animated.xml to target this group
-        for the splash screen scale + alpha animation.
-    -->
-
-    <!-- Named group: targeted by ic_splash_animated.xml for the launch animation.
-         pivotX/pivotY set to the viewport centre for accurate scale-from-centre. -->
     <group
         android:name="splash_group"
         android:pivotX="54"
         android:pivotY="54">
-
-        <!-- Centre coordinates: 54, 54. Ring radius: 22dp. Safe zone: 18–90dp -->
-
-        <!-- 1. Singularity — filled inner dark circle -->
+        <!-- Orbital ring -->
         <path
-            android:fillColor="#0D0B12"
-            android:pathData="M 54,32 A 22,22 0 1,0 54,76 A 22,22 0 1,0 54,32 Z" />
-
-        <!-- 2. Halo outer glow — wide faint aura -->
+            android:pathData="M34,37.5 C46,32.5 64,29 76,30 C83,30.6 84,33.5 76,36.5 C64,41 44,44 34,42 Z"
+            android:strokeWidth="1.6"
+            android:strokeColor="#DDE6F2"
+            android:fillColor="#00000000" />
+        <!-- Eclipse orb -->
         <path
-            android:fillColor="#00000000"
-            android:strokeColor="#7B5EA7"
-            android:strokeWidth="5.5"
-            android:strokeAlpha="0.22"
-            android:strokeLineCap="round"
-            android:pathData="M 54,30 A 24,24 0 1,0 54,78 A 24,24 0 1,0 54,30 Z" />
-
-        <!-- 3. Halo main ring — primary luminous purple stroke -->
+            android:pathData="M62,25.5 A5.5,5.5 0 1,1 56.5,31 A5.5,5.5 0 0,1 62,25.5 Z"
+            android:fillColor="#0A0A0C"
+            android:strokeWidth="1.6"
+            android:strokeColor="#F5F7FA" />
+        <!-- Flowing Cosmic Resonance J ribbon -->
         <path
-            android:fillColor="#00000000"
-            android:strokeColor="#9F86C0"
-            android:strokeWidth="2.2"
-            android:strokeAlpha="0.95"
-            android:strokeLineCap="round"
-            android:pathData="M 54,32 A 22,22 0 1,0 54,76 A 22,22 0 1,0 54,32 Z" />
-
-        <!-- 4. Halo inner highlight — thin bright inner rim -->
-        <path
-            android:fillColor="#00000000"
-            android:strokeColor="#C5B0E8"
-            android:strokeWidth="0.8"
-            android:strokeAlpha="0.60"
-            android:strokeLineCap="round"
-            android:pathData="M 54,33.5 A 20.5,20.5 0 1,0 54,74.5 A 20.5,20.5 0 1,0 54,33.5 Z" />
-
-        <!-- 5. Orbit satellite — white dot at ~1 o'clock position
-             Using angle = 30° from positive-x axis (upper-right):
-             x = 54 + 22*cos(30°) = 54 + 19.05 ≈ 73.05
-             y = 54 - 22*sin(30°) = 54 - 11 = 43.0
-        -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M 73.05,40.7 A 3.0,3.0 0 1,0 73.05,46.7 A 3.0,3.0 0 1,0 73.05,40.7 Z" />
-
-        <!-- Satellite subtle glow halo -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:fillAlpha="0.18"
-            android:pathData="M 73.05,38.7 A 5.0,5.0 0 1,0 73.05,48.7 A 5.0,5.0 0 1,0 73.05,38.7 Z" />
-
+            android:pathData="M71,39 L71,58 C71,69.5 61,76.5 47,76.5 C38,76.5 33,72.5 33,67 C33,60.5 40,56.5 49,58.5 C57,60.2 63,65.5 64.5,71 C67,67.5 67.5,62 67.5,56 L67.5,42 Z"
+            android:fillColor="#EBF1F8"
+            android:fillAlpha="0.88"
+            android:strokeWidth="1.4"
+            android:strokeColor="#FFFFFF" />
     </group>
-
 </vector>

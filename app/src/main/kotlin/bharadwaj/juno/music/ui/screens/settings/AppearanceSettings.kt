@@ -123,6 +123,19 @@ import bharadwaj.juno.music.constants.LyricsLineSpacingKey
 import bharadwaj.juno.music.constants.LyricsScrollKey
 import bharadwaj.juno.music.constants.HideStatusBarOnFullscreenKey
 import bharadwaj.juno.music.constants.MiniPlayerBackgroundStyleKey
+import bharadwaj.juno.music.constants.MiniPlayerDoubleTapActionKey
+import bharadwaj.juno.music.constants.MiniPlayerGestureAction
+import bharadwaj.juno.music.constants.MiniPlayerLongPressActionKey
+import bharadwaj.juno.music.constants.MiniPlayerSwipeLeftActionKey
+import bharadwaj.juno.music.constants.MiniPlayerSwipeRightActionKey
+import bharadwaj.juno.music.constants.MiniPlayerTapActionKey
+import bharadwaj.juno.music.constants.AdaptiveNavEnabledKey
+import bharadwaj.juno.music.constants.LiquidGlassBlurScaleKey
+import bharadwaj.juno.music.constants.LiquidGlassDispersionKey
+import bharadwaj.juno.music.constants.LiquidGlassEnabledKey
+import bharadwaj.juno.music.constants.LiquidGlassMagnifyKey
+import bharadwaj.juno.music.constants.LiquidGlassOpacityKey
+import bharadwaj.juno.music.constants.LiquidGlassRefractionKey
 import bharadwaj.juno.music.constants.ShowCommentButtonKey
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -320,11 +333,19 @@ fun AppearanceSettings(
     )
 
     val availableBackgroundStyles = PlayerBackgroundStyle.entries.filter {
-        it != PlayerBackgroundStyle.BLUR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        it != PlayerBackgroundStyle.GLASS &&
+            (it != PlayerBackgroundStyle.BLUR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
     }
 
-    val availableMiniPlayerBackgroundStyles = availableBackgroundStyles.filter { 
-        it != PlayerBackgroundStyle.APPLE_MUSIC && it != PlayerBackgroundStyle.GRADIENT
+    val availableMiniPlayerBackgroundStyles = listOf(
+        PlayerBackgroundStyle.DEFAULT,
+        PlayerBackgroundStyle.BLUR,
+        PlayerBackgroundStyle.GRADIENT,
+        PlayerBackgroundStyle.GLOW_ANIMATED,
+        PlayerBackgroundStyle.LIVE_MESH,
+        PlayerBackgroundStyle.GLASS,
+    ).filter {
+        it != PlayerBackgroundStyle.BLUR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
 
 
@@ -581,6 +602,7 @@ fun AppearanceSettings(
                     PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
                     PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
                     PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
+                    PlayerBackgroundStyle.GLASS -> "Glass"
                 }
             }
         )
@@ -598,12 +620,13 @@ fun AppearanceSettings(
             values = availableMiniPlayerBackgroundStyles,
             valueText = {
                 when (it) {
-                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
-                    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
-                    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
-                    PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-                    PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
-                    else -> "Unknown"
+                    PlayerBackgroundStyle.DEFAULT -> "Follow Theme"
+                    PlayerBackgroundStyle.BLUR -> "Blur"
+                    PlayerBackgroundStyle.GRADIENT -> "Glow"
+                    PlayerBackgroundStyle.GLOW_ANIMATED -> "Animated"
+                    PlayerBackgroundStyle.LIVE_MESH -> "Live Mesh"
+                    PlayerBackgroundStyle.GLASS -> "Glass"
+                    else -> "Follow Theme"
                 }
             }
         )
@@ -1076,6 +1099,71 @@ fun AppearanceSettings(
 
         Spacer(modifier = Modifier.height(27.dp))
 
+        val (miniTapAction, onMiniTapActionChange) = rememberEnumPreference(MiniPlayerTapActionKey, MiniPlayerGestureAction.OPEN_PLAYER)
+        val (miniDoubleTapAction, onMiniDoubleTapActionChange) = rememberEnumPreference(MiniPlayerDoubleTapActionKey, MiniPlayerGestureAction.DISABLED)
+        val (miniSwipeLeftAction, onMiniSwipeLeftActionChange) = rememberEnumPreference(MiniPlayerSwipeLeftActionKey, MiniPlayerGestureAction.NEXT_TRACK)
+        val (miniSwipeRightAction, onMiniSwipeRightActionChange) = rememberEnumPreference(MiniPlayerSwipeRightActionKey, MiniPlayerGestureAction.PREVIOUS_TRACK)
+        val (miniLongPressAction, onMiniLongPressActionChange) = rememberEnumPreference(MiniPlayerLongPressActionKey, MiniPlayerGestureAction.AUDIO_DEVICE)
+
+        var activeGesturePicker by remember { mutableStateOf<String?>(null) }
+
+        fun gestureLabel(action: MiniPlayerGestureAction): String = when (action) {
+            MiniPlayerGestureAction.OPEN_PLAYER -> "Open player"
+            MiniPlayerGestureAction.PLAY_PAUSE -> "Play / Pause"
+            MiniPlayerGestureAction.NEXT_TRACK -> "Next track"
+            MiniPlayerGestureAction.PREVIOUS_TRACK -> "Previous track"
+            MiniPlayerGestureAction.TOGGLE_LIKE -> "Like / Unlike"
+            MiniPlayerGestureAction.AUDIO_DEVICE -> "Audio output"
+            MiniPlayerGestureAction.DISABLED -> "Disabled"
+        }
+
+        activeGesturePicker?.let { target ->
+            val (title, current, options, onSelect) = when (target) {
+                "tap" -> listOf(
+                    "Tap action",
+                    miniTapAction,
+                    listOf(MiniPlayerGestureAction.OPEN_PLAYER, MiniPlayerGestureAction.PLAY_PAUSE, MiniPlayerGestureAction.DISABLED),
+                    onMiniTapActionChange,
+                )
+                "double_tap" -> listOf(
+                    "Double tap action",
+                    miniDoubleTapAction,
+                    listOf(MiniPlayerGestureAction.DISABLED, MiniPlayerGestureAction.PLAY_PAUSE, MiniPlayerGestureAction.NEXT_TRACK, MiniPlayerGestureAction.PREVIOUS_TRACK, MiniPlayerGestureAction.TOGGLE_LIKE, MiniPlayerGestureAction.OPEN_PLAYER),
+                    onMiniDoubleTapActionChange,
+                )
+                "swipe_left" -> listOf(
+                    "Swipe left action",
+                    miniSwipeLeftAction,
+                    listOf(MiniPlayerGestureAction.NEXT_TRACK, MiniPlayerGestureAction.PREVIOUS_TRACK, MiniPlayerGestureAction.PLAY_PAUSE, MiniPlayerGestureAction.DISABLED),
+                    onMiniSwipeLeftActionChange,
+                )
+                "swipe_right" -> listOf(
+                    "Swipe right action",
+                    miniSwipeRightAction,
+                    listOf(MiniPlayerGestureAction.PREVIOUS_TRACK, MiniPlayerGestureAction.NEXT_TRACK, MiniPlayerGestureAction.PLAY_PAUSE, MiniPlayerGestureAction.DISABLED),
+                    onMiniSwipeRightActionChange,
+                )
+                else -> listOf(
+                    "Long press action",
+                    miniLongPressAction,
+                    listOf(MiniPlayerGestureAction.AUDIO_DEVICE, MiniPlayerGestureAction.OPEN_PLAYER, MiniPlayerGestureAction.PLAY_PAUSE, MiniPlayerGestureAction.TOGGLE_LIKE, MiniPlayerGestureAction.DISABLED),
+                    onMiniLongPressActionChange,
+                )
+            }
+            @Suppress("UNCHECKED_CAST")
+            EnumDialog(
+                onDismiss = { activeGesturePicker = null },
+                onSelect = {
+                    (onSelect as (MiniPlayerGestureAction) -> Unit)(it)
+                    activeGesturePicker = null
+                },
+                title = title as String,
+                current = current as MiniPlayerGestureAction,
+                values = options as List<MiniPlayerGestureAction>,
+                valueText = { gestureLabel(it) },
+            )
+        }
+
         Material3SettingsGroup(
             title = stringResource(id = R.string.mini_player),
             items = buildList {
@@ -1086,16 +1174,205 @@ fun AppearanceSettings(
                         description = {
                             Text(
                                 when (miniPlayerBackground) {
-                                    PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.follow_theme)
-                                    PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.gradient)
-                                    PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
-                                    PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
-                                    PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
-                                    else -> stringResource(R.string.follow_theme)
+                                    PlayerBackgroundStyle.DEFAULT -> "Follow Theme"
+                                    PlayerBackgroundStyle.BLUR -> "Blur"
+                                    PlayerBackgroundStyle.GRADIENT -> "Glow"
+                                    PlayerBackgroundStyle.GLOW_ANIMATED -> "Animated"
+                                    PlayerBackgroundStyle.LIVE_MESH -> "Live Mesh"
+                                    PlayerBackgroundStyle.GLASS -> "Glass"
+                                    else -> "Follow Theme"
                                 }
                             )
                         },
                         onClick = { showMiniPlayerBackgroundDialog = true }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.swipe),
+                        title = { Text("Tap gesture") },
+                        description = { Text(gestureLabel(miniTapAction)) },
+                        onClick = { activeGesturePicker = "tap" }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.swipe),
+                        title = { Text("Double tap gesture") },
+                        description = { Text(gestureLabel(miniDoubleTapAction)) },
+                        onClick = { activeGesturePicker = "double_tap" }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.swipe),
+                        title = { Text("Swipe left gesture") },
+                        description = { Text(gestureLabel(miniSwipeLeftAction)) },
+                        onClick = { activeGesturePicker = "swipe_left" }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.swipe),
+                        title = { Text("Swipe right gesture") },
+                        description = { Text(gestureLabel(miniSwipeRightAction)) },
+                        onClick = { activeGesturePicker = "swipe_right" }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.swipe),
+                        title = { Text("Long press gesture") },
+                        description = { Text(gestureLabel(miniLongPressAction)) },
+                        onClick = { activeGesturePicker = "long_press" }
+                    )
+                )
+            }
+        )
+
+        Spacer(modifier = Modifier.height(27.dp))
+
+        val (liquidGlassEnabled, onLiquidGlassEnabledChange) = rememberPreference(LiquidGlassEnabledKey, defaultValue = true)
+        val (liquidGlassBlurScale, onLiquidGlassBlurScaleChange) = rememberPreference(LiquidGlassBlurScaleKey, defaultValue = 1.0f)
+        val (liquidGlassOpacityScale, onLiquidGlassOpacityScaleChange) = rememberPreference(LiquidGlassOpacityKey, defaultValue = 1.0f)
+        val (liquidGlassRefraction, onLiquidGlassRefractionChange) = rememberPreference(LiquidGlassRefractionKey, defaultValue = true)
+        val (liquidGlassDispersion, onLiquidGlassDispersionChange) = rememberPreference(LiquidGlassDispersionKey, defaultValue = true)
+        val (liquidGlassMagnify, onLiquidGlassMagnifyChange) = rememberPreference(LiquidGlassMagnifyKey, defaultValue = true)
+        val (adaptiveNavEnabled, onAdaptiveNavEnabledChange) = rememberPreference(AdaptiveNavEnabledKey, defaultValue = true)
+        val isApi33Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+        Material3SettingsGroup(
+            title = "Liquid Glass",
+            items = buildList {
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.palette),
+                        title = { Text("Liquid Glass surfaces") },
+                        description = { Text("Real-time optical backdrop glass on navigation, mini-player, and player controls") },
+                        trailingContent = {
+                            Switch(
+                                checked = liquidGlassEnabled,
+                                onCheckedChange = onLiquidGlassEnabledChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(id = if (liquidGlassEnabled) R.drawable.check else R.drawable.close),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = { onLiquidGlassEnabledChange(!liquidGlassEnabled) }
+                    )
+                )
+                if (liquidGlassEnabled) {
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.gradient),
+                            title = { Text("Blur intensity (${(liquidGlassBlurScale * 100).roundToInt()}%)") },
+                            description = {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Adjust backdrop blur softness behind glass surfaces")
+                                    Slider(
+                                        value = liquidGlassBlurScale.coerceIn(0.4f, 1.8f),
+                                        onValueChange = onLiquidGlassBlurScaleChange,
+                                        valueRange = 0.4f..1.8f,
+                                    )
+                                }
+                            },
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.contrast),
+                            title = { Text("Surface tint (${(liquidGlassOpacityScale * 100).roundToInt()}%)") },
+                            description = {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Lower values reveal more artwork; higher values increase legibility")
+                                    Slider(
+                                        value = liquidGlassOpacityScale.coerceIn(0.4f, 1.6f),
+                                        onValueChange = onLiquidGlassOpacityScaleChange,
+                                        valueRange = 0.4f..1.6f,
+                                    )
+                                }
+                            },
+                        )
+                    )
+                    if (isApi33Plus) {
+                        add(
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.discover_tune),
+                                title = { Text("Optical edge refraction") },
+                                description = { Text("Curved-edge light bending via AGSL RuntimeShader") },
+                                trailingContent = {
+                                    Switch(
+                                        checked = liquidGlassRefraction,
+                                        onCheckedChange = onLiquidGlassRefractionChange,
+                                    )
+                                },
+                                onClick = { onLiquidGlassRefractionChange(!liquidGlassRefraction) }
+                            )
+                        )
+                        if (liquidGlassRefraction) {
+                            add(
+                                Material3SettingsItem(
+                                    icon = painterResource(R.drawable.palette),
+                                    title = { Text("Chromatic dispersion") },
+                                    description = { Text("Subtle prism color separation along curved glass rims") },
+                                    trailingContent = {
+                                        Switch(
+                                            checked = liquidGlassDispersion,
+                                            onCheckedChange = onLiquidGlassDispersionChange,
+                                        )
+                                    },
+                                    onClick = { onLiquidGlassDispersionChange(!liquidGlassDispersion) }
+                                )
+                            )
+                        }
+                        add(
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.swipe),
+                                title = { Text("Press & drag magnification") },
+                                description = { Text("Swells and magnifies the active navigation lens under touch") },
+                                trailingContent = {
+                                    Switch(
+                                        checked = liquidGlassMagnify,
+                                        onCheckedChange = onLiquidGlassMagnifyChange,
+                                    )
+                                },
+                                onClick = { onLiquidGlassMagnifyChange(!liquidGlassMagnify) }
+                            )
+                        )
+                    }
+                }
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.expand_less),
+                        title = { Text("Adaptive scroll navigation") },
+                        description = { Text("Contracts navigation and mini-player into a compact row while scrolling") },
+                        trailingContent = {
+                            Switch(
+                                checked = adaptiveNavEnabled,
+                                onCheckedChange = onAdaptiveNavEnabledChange,
+                            )
+                        },
+                        onClick = { onAdaptiveNavEnabledChange(!adaptiveNavEnabled) }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.restore),
+                        title = { Text("Reset Liquid Glass defaults") },
+                        description = { Text("Restore balanced optical blur, tint, refraction, and animations") },
+                        onClick = {
+                            onLiquidGlassEnabledChange(true)
+                            onLiquidGlassBlurScaleChange(1.0f)
+                            onLiquidGlassOpacityScaleChange(1.0f)
+                            onLiquidGlassRefractionChange(true)
+                            onLiquidGlassDispersionChange(true)
+                            onLiquidGlassMagnifyChange(true)
+                            onAdaptiveNavEnabledChange(true)
+                        }
                     )
                 )
             }
@@ -1126,6 +1403,7 @@ fun AppearanceSettings(
                                 PlayerBackgroundStyle.GLOW_ANIMATED -> stringResource(R.string.glow_animated)
                                 PlayerBackgroundStyle.APPLE_MUSIC -> stringResource(R.string.apple_music)
                                 PlayerBackgroundStyle.LIVE_MESH -> stringResource(R.string.live_mesh)
+                                PlayerBackgroundStyle.GLASS -> "Glass"
                             }
                         )
                     },

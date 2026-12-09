@@ -177,14 +177,12 @@ private fun AboutAppCard() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
             Image(
-                painter = painterResource(R.drawable.ic_launcher_nobg),
-                contentDescription = null,
+                painter = painterResource(R.drawable.juno_cosmic_resonance_logo),
+                contentDescription = "JUNO Cosmic Resonance Logo",
                 modifier = Modifier
                     .size(100.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
+                    .clip(RoundedCornerShape(24.dp)),
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -192,6 +190,12 @@ private fun AboutAppCard() {
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Feel the Resonance.",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = "A modern music experience built for users who value control, customization, privacy, and performance.",
