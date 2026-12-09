@@ -419,8 +419,10 @@ fun FloatingNavigationToolbar(
                                                 .toInt()
                                                 .coerceIn(0, currentLastIndex)
                                         } else currentSelectedIndex
+                                        val touchOnSelected = downIndex == currentSelectedIndex
 
-                                        isPressed = true
+                                        // Only activate hover/press swelling when touching the currently selected tab.
+                                        isPressed = touchOnSelected
                                         val velocityTracker = VelocityTracker()
                                         velocityTracker.addPosition(down.uptimeMillis, down.position)
 
@@ -433,7 +435,7 @@ fun FloatingNavigationToolbar(
                                             val event = awaitPointerEvent()
                                             val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                                             if (!change.pressed) {
-                                                if (dragStarted && step > 0f) {
+                                                if (dragStarted && touchOnSelected && step > 0f) {
                                                     val vx = velocityTracker.calculateVelocity().x
                                                     val projectedDelta = totalDeltaX + vx * 0.08f
                                                     val finalIndex = (dragStartIndex + projectedDelta / step)
@@ -457,10 +459,12 @@ fun FloatingNavigationToolbar(
                                             val delta = change.positionChange()
                                             if (!dragStarted && abs(change.position.x - down.position.x) > touchSlop) {
                                                 dragStarted = true
-                                                isDragging = true
+                                                if (touchOnSelected) {
+                                                    isDragging = true
+                                                }
                                             }
 
-                                            if (dragStarted && step > 0f) {
+                                            if (dragStarted && touchOnSelected && step > 0f) {
                                                 change.consume()
                                                 totalDeltaX += delta.x
                                                 velocityTracker.addPosition(change.uptimeMillis, change.position)
