@@ -36,11 +36,14 @@ fun AmbientStars(
     // Skip all draw and animation work when stars are invisible
     if (visibility <= 0.02f) return
 
-    // 4 twinkle groups — staggered phase for natural desync
-    val alpha0 by AmbientMotion.twinkle(label = "star_a", periodMs = 3_200, phaseOffsetMs = 0,   minAlpha = 0.22f)
-    val alpha1 by AmbientMotion.twinkle(label = "star_b", periodMs = 2_600, phaseOffsetMs = 700,  minAlpha = 0.18f)
-    val alpha2 by AmbientMotion.twinkle(label = "star_c", periodMs = 3_800, phaseOffsetMs = 1400, minAlpha = 0.28f)
-    val alpha3 by AmbientMotion.twinkle(label = "star_d", periodMs = 2_200, phaseOffsetMs = 350,  minAlpha = 0.15f)
+    val reducedMotion = bharadwaj.juno.music.ui.theme.JunoLiquidGlass.isReducedMotionEnabled()
+
+    // 4 staggered twinkle groups + 1 stationary group for natural desynchronised depth
+    val alpha0 = if (reducedMotion) 0.55f else AmbientMotion.twinkle(label = "star_a", periodMs = 3_400, phaseOffsetMs = 0, minAlpha = 0.24f).value
+    val alpha1 = if (reducedMotion) 0.55f else AmbientMotion.twinkle(label = "star_b", periodMs = 2_700, phaseOffsetMs = 700, minAlpha = 0.20f).value
+    val alpha2 = if (reducedMotion) 0.55f else AmbientMotion.twinkle(label = "star_c", periodMs = 4_100, phaseOffsetMs = 1400, minAlpha = 0.28f).value
+    val alpha3 = if (reducedMotion) 0.55f else AmbientMotion.twinkle(label = "star_d", periodMs = 4_800, phaseOffsetMs = 450, minAlpha = 0.30f).value
+    val alphaStationary = 0.52f
 
     // All Y positions (ry) ≤ 0.50 — stars live in the upper half of the card
     // (relX, relY, radiusFactor) — all relative to canvas dimensions
@@ -48,26 +51,28 @@ fun AmbientStars(
         alpha0 to listOf(
             Triple(0.08f, 0.06f, 1.8f),
             Triple(0.35f, 0.10f, 1.3f),
-            Triple(0.55f, 0.05f, 2.0f),
             Triple(0.82f, 0.12f, 1.4f),
         ),
         alpha1 to listOf(
             Triple(0.18f, 0.20f, 1.2f),
-            Triple(0.45f, 0.24f, 2.2f),
-            Triple(0.68f, 0.18f, 1.0f),
+            Triple(0.45f, 0.24f, 2.1f),
             Triple(0.92f, 0.22f, 1.6f),
         ),
         alpha2 to listOf(
             Triple(0.10f, 0.36f, 1.5f),
-            Triple(0.30f, 0.32f, 1.0f),
-            Triple(0.60f, 0.38f, 2.0f),
+            Triple(0.60f, 0.38f, 1.9f),
             Triple(0.85f, 0.34f, 1.2f),
         ),
         alpha3 to listOf(
             Triple(0.22f, 0.46f, 1.4f),
-            Triple(0.50f, 0.44f, 1.0f),
-            Triple(0.72f, 0.48f, 1.8f),
+            Triple(0.72f, 0.48f, 1.7f),
             Triple(0.95f, 0.42f, 1.2f),
+        ),
+        alphaStationary to listOf(
+            Triple(0.55f, 0.05f, 1.8f),
+            Triple(0.68f, 0.18f, 1.1f),
+            Triple(0.30f, 0.32f, 1.0f),
+            Triple(0.50f, 0.44f, 1.1f),
         ),
     )
 

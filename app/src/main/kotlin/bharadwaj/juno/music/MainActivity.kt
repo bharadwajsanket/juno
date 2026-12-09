@@ -901,13 +901,21 @@ class MainActivity : ComponentActivity() {
                 ) {
 
                     val lastClickTimes = remember { mutableMapOf<Screens, Long>() }
+                    val rootFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                    val rootKeyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
-                    val onNavItemClick: (Screens, Boolean) -> Unit = remember(navController, coroutineScope, topAppBarScrollBehavior, playerBottomSheetState, lastClickTimes) {
+                    val onNavItemClick: (Screens, Boolean) -> Unit = remember(navController, coroutineScope, topAppBarScrollBehavior, playerBottomSheetState, lastClickTimes, adaptiveNavState) {
                         { screen: Screens, isSelected: Boolean ->
                             val now = System.currentTimeMillis()
                             val lastTime = lastClickTimes[screen] ?: 0L
                             val isDoubleTap = now - lastTime < 350L
                             lastClickTimes[screen] = now
+
+                            if (!isSelected) {
+                                rootFocusManager.clearFocus(force = true)
+                                rootKeyboardController?.hide()
+                                adaptiveNavState.expand()
+                            }
 
                             if (playerBottomSheetState.isExpanded) {
                                 playerBottomSheetState.collapseSoft()
@@ -1198,10 +1206,33 @@ class MainActivity : ComponentActivity() {
             navController.navigate("update")
             return
         }
+        val rawUriText = intent.dataString ?: intent.extras?.getString(Intent.EXTRA_TEXT)
         val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
+
+        if (bharadwaj.juno.music.utils.SpotifyLinkHandler.isSpotifyUri(rawUriText)) {
+            bharadwaj.juno.music.utils.SpotifyLinkHandler.parse(rawUriText!!)
+                .onSuccess { parsed ->
+                    coroutineScope.launch {
+                        bharadwaj.juno.music.utils.SpotifyLinkHandler.resolveAndOpen(
+                            parsed = parsed,
+                            navController = navController,
+                            playerConnection = playerConnection,
+                            context = this@MainActivity,
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    android.widget.Toast.makeText(
+                        this@MainActivity,
+                        err.message ?: "Unsupported Spotify link",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            return
+        }
 
 
         when (val path = uri.pathSegments.firstOrNull()) {

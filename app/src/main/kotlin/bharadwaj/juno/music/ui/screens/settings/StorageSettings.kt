@@ -84,6 +84,7 @@ fun StorageSettings(
     val database = LocalDatabase.current
     val imageDiskCache = context.imageLoader.diskCache ?: return
     val playerCache = LocalPlayerConnection.current?.service?.playerCache ?: return
+    val likedCache = LocalPlayerConnection.current?.service?.likedCache
     val downloadCache = LocalPlayerConnection.current?.service?.downloadCache ?: return
 
     val coroutineScope = rememberCoroutineScope()
@@ -138,7 +139,9 @@ fun StorageSettings(
         androidx.compose.runtime.mutableLongStateOf(imageDiskCache.size)
     }
     var playerCacheSize by remember {
-        androidx.compose.runtime.mutableLongStateOf(tryOrNull { playerCache.cacheSpace } ?: 0)
+        androidx.compose.runtime.mutableLongStateOf(
+            (tryOrNull { playerCache.cacheSpace } ?: 0L) + (tryOrNull { likedCache?.cacheSpace } ?: 0L)
+        )
     }
     var downloadCacheSize by remember {
         mutableLongStateOf(tryOrNull { downloadCache.cacheSpace } ?: 0)
@@ -171,6 +174,9 @@ fun StorageSettings(
             coroutineScope.launch(Dispatchers.IO) {
                 playerCache.keys.forEach { key ->
                     playerCache.removeResource(key)
+                }
+                likedCache?.keys?.forEach { key ->
+                    likedCache.removeResource(key)
                 }
             }
         }
@@ -230,6 +236,9 @@ fun StorageSettings(
                 coroutineScope.launch(Dispatchers.IO) {
                     playerCache.keys.forEach { key ->
                         playerCache.removeResource(key)
+                    }
+                    likedCache?.keys?.forEach { key ->
+                        likedCache.removeResource(key)
                     }
                 }
                 clearCacheDialog = false

@@ -105,6 +105,21 @@ object AppModule {
 
     @Singleton
     @Provides
+    @LikedCache
+    fun provideLikedCache(
+        @ApplicationContext context: Context,
+        databaseProvider: DatabaseProvider,
+    ): SimpleCache {
+        val maxLikedCacheBytes = 512L * 1024 * 1024 // 512 MiB LRU bounded cache for liked songs
+        return SimpleCache(
+            context.filesDir.resolve("liked_cache"),
+            LeastRecentlyUsedCacheEvictor(maxLikedCacheBytes),
+            databaseProvider,
+        )
+    }
+
+    @Singleton
+    @Provides
     @DownloadCache
     fun provideDownloadCache(
         @ApplicationContext context: Context,

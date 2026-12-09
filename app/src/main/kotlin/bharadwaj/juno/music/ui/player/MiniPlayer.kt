@@ -429,7 +429,7 @@ private fun NewMiniPlayer(
                 .offset {
                     IntOffset(
                         x = offsetXAnimatable.value.roundToInt(),
-                        y = (compactSlideDownDp.toPx() * compactProgress).roundToInt(),
+                        y = 0,
                     )
                 }
                 .let { baseModifier ->

@@ -444,6 +444,17 @@ fun FloatingNavigationToolbar(
                                                     if (finalIndex != currentSelectedIndex && finalIndex in currentTabs.indices) {
                                                         currentOnItemClick(currentTabs[finalIndex], false)
                                                     }
+                                                } else if (!touchOnSelected && step > 0f) {
+                                                    val releaseInVerticalBounds =
+                                                        change.position.y in -48f..(rowSize.height.toFloat() + 48f)
+                                                    val releaseIndex = (change.position.x / step)
+                                                        .toInt()
+                                                        .coerceIn(0, currentLastIndex)
+                                                    if (releaseInVerticalBounds && releaseIndex in currentTabs.indices) {
+                                                        val tappedScreen = currentTabs[releaseIndex]
+                                                        hapticManager.performHaptic(HapticType.MEDIUM)
+                                                        currentOnItemClick(tappedScreen, releaseIndex == currentSelectedIndex)
+                                                    }
                                                 } else if (!dragStarted && downIndex in currentTabs.indices) {
                                                     val tappedScreen = currentTabs[downIndex]
                                                     hapticManager.performHaptic(HapticType.MEDIUM)
@@ -457,11 +468,9 @@ fun FloatingNavigationToolbar(
                                             }
 
                                             val delta = change.positionChange()
-                                            if (!dragStarted && abs(change.position.x - down.position.x) > touchSlop) {
+                                            if (touchOnSelected && !dragStarted && abs(change.position.x - down.position.x) > touchSlop) {
                                                 dragStarted = true
-                                                if (touchOnSelected) {
-                                                    isDragging = true
-                                                }
+                                                isDragging = true
                                             }
 
                                             if (dragStarted && touchOnSelected && step > 0f) {

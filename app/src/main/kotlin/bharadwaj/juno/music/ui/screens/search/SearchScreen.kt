@@ -140,6 +140,11 @@ fun SearchScreen(
     var selectedTabIndex by rememberSaveable { mutableStateOf(0) }
     var searchActive by rememberSaveable { mutableStateOf(false) }
     var showSearchContent by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose {
+            searchActive = false
+        }
+    }
     LaunchedEffect(navController) {
         val entry = try {
             navController.getBackStackEntry(Screens.Search.route)

@@ -12,7 +12,11 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -59,6 +63,9 @@ fun BottomSheet(
     onDismiss: (() -> Unit)? = null,
     collapsedContent: @Composable BoxScope.() -> Unit,
     isExpandable: Boolean = true,
+    collapsedVisualOffsetY: () -> Dp = { 0.dp },
+    collapsedHitMarginPx: () -> Float = { 0f },
+    collapsedHitHeightPx: () -> Float = { Float.MAX_VALUE },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -81,27 +88,53 @@ fun BottomSheet(
                 val y = (state.expandedBound - state.value)
                     .toPx()
                     .coerceAtLeast(0f)
-                translationY = y
+                val extraCollapsedOffsetY = collapsedVisualOffsetY().toPx() * (1f - state.progress.coerceIn(0f, 1f))
+                translationY = y + extraCollapsedOffsetY
             }
             .pointerInput(state, isExpandable) {
                 if (!isExpandable) return@pointerInput
                 val velocityTracker = VelocityTracker()
 
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, dragAmount ->
-                        velocityTracker.addPointerInputChange(change)
-                        state.dispatchRawDelta(dragAmount)
-                    },
-                    onDragCancel = {
-                        velocityTracker.resetTracking()
-                        state.snapTo(state.collapsedBound)
-                    },
-                    onDragEnd = {
-                        val velocity = -velocityTracker.calculateVelocity().y
-                        velocityTracker.resetTracking()
-                        state.performFling(velocity, onDismiss)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (state.isCollapsed) {
+                        val marginX = collapsedHitMarginPx()
+                        val maxHitY = collapsedHitHeightPx()
+                        if (down.position.x < marginX ||
+                            down.position.x > size.width - marginX ||
+                            down.position.y < 0f ||
+                            down.position.y > maxHitY
+                        ) {
+                            return@awaitEachGesture
+                        }
                     }
-                )
+                    velocityTracker.resetTracking()
+                    velocityTracker.addPointerInputChange(down)
+
+                    var overSlop = 0f
+                    val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                        change.consume()
+                        overSlop = over
+                    }
+                    if (drag != null) {
+                        velocityTracker.addPointerInputChange(drag)
+                        state.dispatchRawDelta(overSlop)
+                        val completed = verticalDrag(drag.id) { change ->
+                            velocityTracker.addPointerInputChange(change)
+                            val delta = change.position.y - change.previousPosition.y
+                            change.consume()
+                            state.dispatchRawDelta(delta)
+                        }
+                        if (completed) {
+                            val velocity = -velocityTracker.calculateVelocity().y
+                            velocityTracker.resetTracking()
+                            state.performFling(velocity, onDismiss)
+                        } else {
+                            velocityTracker.resetTracking()
+                            state.snapTo(state.collapsedBound)
+                        }
+                    }
+                }
             }
             .graphicsLayer {
                 val cornerRadius = if (!state.isExpanded) radiusFloat.dp.toPx() else 0f

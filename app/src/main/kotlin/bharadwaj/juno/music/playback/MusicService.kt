@@ -42,14 +42,18 @@ import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSink
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -138,6 +142,7 @@ import bharadwaj.juno.music.db.entities.LyricsEntity
 import bharadwaj.juno.music.db.entities.RelatedSongMap
 import bharadwaj.juno.music.db.entities.Song
 import bharadwaj.juno.music.di.DownloadCache
+import bharadwaj.juno.music.di.LikedCache
 import bharadwaj.juno.music.di.PlayerCache
 import bharadwaj.juno.music.eq.EqualizerService
 import bharadwaj.juno.music.eq.audio.CustomEqualizerAudioProcessor
@@ -332,8 +337,40 @@ class MusicService :
     lateinit var playerCache: SimpleCache
 
     @Inject
+    @LikedCache
+    lateinit var likedCache: SimpleCache
+
+    @Inject
     @DownloadCache
     lateinit var downloadCache: SimpleCache
+
+    private val likedTrackIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private val streamOkHttpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectionPool(okhttp3.ConnectionPool(8, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val addresses = Dns.SYSTEM.lookup(hostname)
+                    return when (this@MusicService.ipVersion) {
+                        IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
+                        IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
+                        IpVersion.AUTO -> addresses
+                    }
+                }
+            })
+            .proxy(YouTube.proxy)
+            .proxyAuthenticator { _, response ->
+                YouTube.proxyAuth?.let { auth ->
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", auth)
+                        .build()
+                } ?: response.request
+            }
+            .build()
+    }
 
     lateinit var player: ExoPlayer
         private set
@@ -854,7 +891,18 @@ class MusicService :
             silenceProcessor.instantModeEnabled = skipSilence && instantSkip
         }
 
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000, // minBufferMs
+                45_000, // maxBufferMs
+                600,    // bufferForPlaybackMs (fast progressive startup)
+                1_500,  // bufferForPlaybackAfterRebufferMs
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+
         val player = ExoPlayer.Builder(this)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(createMediaSourceFactory())
             .setRenderersFactory(createRenderersFactory(eqProcessor, silenceProcessor))
             .setHandleAudioBecomingNoisy(true)
@@ -2404,41 +2452,47 @@ class MusicService :
         }
     }
 
-    private fun createCacheDataSource(): CacheDataSource.Factory =
-        CacheDataSource
+    private fun createCacheDataSource(): CacheDataSource.Factory {
+        val routingSinkFactory = DataSink.Factory {
+            val likedSink = CacheDataSink(likedCache, 5 * 1024 * 1024L)
+            val generalSink = CacheDataSink(playerCache, 5 * 1024 * 1024L)
+            object : DataSink {
+                private var activeSink: DataSink = generalSink
+                override fun open(dataSpec: DataSpec) {
+                    val key = dataSpec.key
+                    activeSink = if (key != null && likedTrackIds.contains(key)) likedSink else generalSink
+                    activeSink.open(dataSpec)
+                }
+                override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                    activeSink.write(buffer, offset, length)
+                }
+                override fun close() {
+                    activeSink.close()
+                }
+            }
+        }
+
+        val playerCacheFactory = CacheDataSource
+            .Factory()
+            .setCache(playerCache)
+            .setCacheWriteDataSinkFactory(routingSinkFactory)
+            .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(streamOkHttpClient))
+            .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
+
+        val likedCacheReadFactory = CacheDataSource
+            .Factory()
+            .setCache(likedCache)
+            .setUpstreamDataSourceFactory(playerCacheFactory)
+            .setCacheWriteDataSinkFactory(null)
+            .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
+
+        return CacheDataSource
             .Factory()
             .setCache(downloadCache)
-            .setUpstreamDataSourceFactory(
-                CacheDataSource
-                    .Factory()
-                    .setCache(playerCache)
-                    .setUpstreamDataSourceFactory(
-                        OkHttpDataSource.Factory(
-                            OkHttpClient
-                                    .Builder()
-                                    .dns(object : Dns {
-                                        override fun lookup(hostname: String): List<InetAddress> {
-                                            val addresses = Dns.SYSTEM.lookup(hostname)
-                                            return when (this@MusicService.ipVersion) {
-                                                IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
-                                                IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
-                                                IpVersion.AUTO -> addresses
-                                            }
-                                        }
-                                    })
-                                    .proxy(YouTube.proxy)
-                                    .proxyAuthenticator { _, response ->
-                                        YouTube.proxyAuth?.let { auth ->
-                                            response.request.newBuilder()
-                                                .header("Proxy-Authorization", auth)
-                                                .build()
-                                        } ?: response.request
-                                    }
-                                    .build()
-                            )
-                    )
-            ).setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(likedCacheReadFactory)
+            .setCacheWriteDataSinkFactory(null)
             .setFlags(FLAG_IGNORE_CACHE_ON_ERROR)
+    }
 
     
     private var isSilenceSkipping = false
@@ -2522,13 +2576,11 @@ class MusicService :
                     return@Factory dataSpec
                 }
 
-                if (playerCache.isCached(mediaId, dataSpec.position, CHUNK_LENGTH)) {
-                    songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
-                        scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-                        return@Factory it.resolve(dataSpec)
-                    }
-                    Timber.tag(TAG).w("Ghost cache entry for $mediaId, re-fetching")
-                    playerCache.removeResource(mediaId)
+                if (likedCache.isCached(mediaId, dataSpec.position, 1) ||
+                    playerCache.isCached(mediaId, dataSpec.position, 1)
+                ) {
+                    scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                    return@Factory dataSpec
                 }
 
                 songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let {
@@ -2542,6 +2594,11 @@ class MusicService :
             Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$audioQuality")
             val playbackData = runBlocking(Dispatchers.IO) {
                 val dbSong = database.song(mediaId).firstOrNull()
+                if (dbSong?.song?.liked == true) {
+                    likedTrackIds.add(mediaId)
+                } else {
+                    likedTrackIds.remove(mediaId)
+                }
                 val knownArtist = dbSong?.artists?.joinToString { it.name }?.replace(" - Topic", "")
                 val knownTitle = dbSong?.song?.title
                 val knownDuration = dbSong?.song?.duration?.let { if (it > 0) it * 1000L else null }

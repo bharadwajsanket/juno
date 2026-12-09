@@ -45,8 +45,12 @@ fun AmbientLivingEvents(
     val isMoon = atmosphere.isMoonVisible
     val clearSky = atmosphere.starVisibility > 0.6f
 
-    // 1. Birds (Daytime only, 30% probability)
-    val showBirds = isSun && rand.nextFloat() < 0.30f
+    if (bharadwaj.juno.music.ui.theme.JunoLiquidGlass.isReducedMotionEnabled()) return
+
+    // 1. Birds (Daytime or calm clear night sky, occasional 28% probability)
+    val isStormy = atmosphere.rainIntensity > 0.3f ||
+        atmosphere.condition == AmbientWeather.Condition.HeavyRain
+    val showBirds = !isStormy && (isSun || (isMoon && clearSky)) && rand.nextFloat() < 0.28f
 
     // 2. Shooting Stars (Night only, clear sky, 8% probability)
     val showShootingStar = isMoon && clearSky && rand.nextFloat() < 0.08f
@@ -74,7 +78,11 @@ fun AmbientLivingEvents(
             AmbientShootingStars(seed = minuteSeed, modifier = Modifier.matchParentSize())
         }
         if (showBirds) {
-            AmbientBirds(seed = minuteSeed, modifier = Modifier.matchParentSize())
+            AmbientBirds(
+                seed = minuteSeed,
+                silhouetteColor = if (isMoon) colors.textPrimary.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color(0x28000000),
+                modifier = Modifier.matchParentSize(),
+            )
         }
         if (showFireflies) {
             AmbientFireflies(seed = minuteSeed, modifier = Modifier.matchParentSize())

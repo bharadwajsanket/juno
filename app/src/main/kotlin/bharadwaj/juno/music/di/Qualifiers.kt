@@ -10,6 +10,10 @@ annotation class PlayerCache
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
+annotation class LikedCache
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
 annotation class DownloadCache
 
 @Qualifier

@@ -823,9 +823,34 @@ fun BottomSheetPlayer(
     val isBatterySaver = bharadwaj.juno.music.ui.theme.rememberBatterySaverState()
     val playerBackdrop = rememberLayerBackdrop()
 
+    val adaptiveNavState = bharadwaj.juno.music.ui.component.LocalAdaptiveNavigationState.current
+    val sheetDensity = androidx.compose.ui.platform.LocalDensity.current
+    val compactProgress by animateFloatAsState(
+        targetValue = if (adaptiveNavState?.isCompact == true) 1f else 0f,
+        animationSpec = if (bharadwaj.juno.music.ui.theme.JunoLiquidGlass.isReducedMotionEnabled()) androidx.compose.animation.core.snap()
+        else androidx.compose.animation.core.spring(dampingRatio = 0.80f, stiffness = 360f),
+        label = "bottomSheetCompactProgress",
+    )
+    val compactSlideDownDp = bharadwaj.juno.music.constants.FloatingToolbarHeight +
+        bharadwaj.juno.music.constants.FloatingToolbarBottomPadding +
+        bharadwaj.juno.music.constants.MiniPlayerBottomSpacing +
+        bharadwaj.juno.music.constants.MiniPlayerHeight -
+        (bharadwaj.juno.music.constants.FloatingToolbarBottomPadding + 55.dp)
+
     BottomSheet(
         state = state,
         modifier = modifier,
+        collapsedVisualOffsetY = { compactSlideDownDp * compactProgress },
+        collapsedHitMarginPx = {
+            with(sheetDensity) {
+                androidx.compose.ui.unit.lerp(18.dp, 18.dp + 54.dp + 10.dp, compactProgress).toPx()
+            }
+        },
+        collapsedHitHeightPx = {
+            with(sheetDensity) {
+                androidx.compose.ui.unit.lerp(bharadwaj.juno.music.constants.MiniPlayerHeight, 56.dp, compactProgress).toPx()
+            }
+        },
         background = {
             Box(
                 modifier = Modifier
