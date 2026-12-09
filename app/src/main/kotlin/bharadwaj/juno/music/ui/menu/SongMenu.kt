@@ -418,8 +418,17 @@ fun SongMenu(
             )
         }
         item {
+            val redirectItems = rememberExternalRedirectMenuItems(
+                metadata = bharadwaj.juno.music.utils.RedirectTrackMetadata(
+                    mediaId = song.id,
+                    title = song.song.title,
+                    artists = song.artists.map { it.name },
+                    album = song.song.albumName,
+                ),
+                onDismiss = onDismiss,
+            )
             Material3MenuGroup(
-                items = listOfNotNull(
+                items = redirectItems + listOfNotNull(
                     Material3MenuItemData(
                         title = { Text(text = stringResource(R.string.edit)) },
                         description = { Text(text = stringResource(R.string.edit_song)) },

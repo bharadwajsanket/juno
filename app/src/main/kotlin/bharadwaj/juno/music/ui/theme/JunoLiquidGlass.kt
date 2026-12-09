@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -377,7 +378,7 @@ object JunoLiquidGlass {
     fun Modifier.lightweightSurface(
         shape: Shape = RoundedCornerShape(18.dp),
         pureBlack: Boolean = false,
-        isDark: Boolean = isSystemInDarkTheme(),
+        isDark: Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
     ): Modifier {
         val tokens = JTE.glassTokens(pureBlack = pureBlack, isDark = isDark)
         val fill = if (pureBlack) {

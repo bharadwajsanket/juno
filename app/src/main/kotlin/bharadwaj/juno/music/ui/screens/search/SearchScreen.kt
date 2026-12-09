@@ -328,8 +328,9 @@ fun SearchScreen(
                     shape = JUNOCorners.lg,
                     colors = SearchBarDefaults.colors(
                         containerColor = when {
-                            !searchActive -> Color.Transparent
+                            pureBlack && !searchActive -> Color(0xFF141414)
                             pureBlack -> Color.White.copy(alpha = 0.08f)
+                            !searchActive -> MaterialTheme.colorScheme.surfaceContainerHigh
                             else -> MaterialTheme.colorScheme.surfaceContainer
                         }
                     ),
@@ -338,17 +339,6 @@ fun SearchScreen(
                         .fillMaxWidth()
                         .padding(horizontal = searchBarHorizontalPadding)
                         .padding(top = searchBarTopPadding)
-                        .then(
-                            if (!searchActive) {
-                                Modifier.lightweightSurface(
-                                    shape = JUNOCorners.lg,
-                                    pureBlack = pureBlack,
-                                    isDark = pureBlack || androidx.compose.foundation.isSystemInDarkTheme(),
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
                 ) {
                     if (showSearchContent) {
                         when (searchSource) {

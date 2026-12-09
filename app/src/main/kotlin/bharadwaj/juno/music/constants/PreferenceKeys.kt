@@ -795,3 +795,14 @@ val MiniPlayerSwipeLeftActionKey = stringPreferencesKey("mini_player_swipe_left_
 val MiniPlayerSwipeRightActionKey = stringPreferencesKey("mini_player_swipe_right_action")
 val MiniPlayerLongPressActionKey = stringPreferencesKey("mini_player_long_press_action")
 
+// ─── External Music Redirect Integrations ────────────────────────────────────
+
+enum class MusicRedirectProvider {
+    YOUTUBE_MUSIC,
+    SPOTIFY,
+}
+
+val DefaultRedirectProviderKey = stringPreferencesKey("default_redirect_provider")
+val YouTubeMusicRedirectEnabledKey = booleanPreferencesKey("youtube_music_redirect_enabled")
+val SpotifyRedirectEnabledKey = booleanPreferencesKey("spotify_redirect_enabled")
+

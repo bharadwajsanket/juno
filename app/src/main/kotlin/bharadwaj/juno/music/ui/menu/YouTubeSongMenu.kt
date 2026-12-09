@@ -339,8 +339,17 @@ fun YouTubeSongMenu(
         }
 
         item {
+            val redirectItems = rememberExternalRedirectMenuItems(
+                metadata = bharadwaj.juno.music.utils.RedirectTrackMetadata(
+                    mediaId = song.id,
+                    title = song.title,
+                    artists = song.artists.map { it.name },
+                    album = song.album?.name,
+                ),
+                onDismiss = onDismiss,
+            )
             Material3MenuGroup(
-                items = listOfNotNull(
+                items = redirectItems + listOfNotNull(
 
                     if (!isGuest) {
                         Material3MenuItemData(

@@ -111,16 +111,12 @@ fun <E> ChipsRow(
                     null
                 },
                 shape = chipShape,
-                border = null,
                 modifier = Modifier
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium
                         )
-                    )
-                    .lightweightSurface(
-                        shape = chipShape,
                     )
             )
         }

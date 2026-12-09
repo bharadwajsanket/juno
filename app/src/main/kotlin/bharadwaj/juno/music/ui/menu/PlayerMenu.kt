@@ -369,8 +369,18 @@ fun PlayerMenu(
         }
 
         item {
+            val redirectItems = rememberExternalRedirectMenuItems(
+                metadata = bharadwaj.juno.music.utils.RedirectTrackMetadata(
+                    mediaId = mediaMetadata.id,
+                    title = mediaMetadata.title,
+                    artists = mediaMetadata.artists.map { it.name },
+                    album = mediaMetadata.album?.title,
+                ),
+                onDismiss = onDismiss,
+            )
             Material3MenuGroup(
                 items = buildList {
+                    addAll(redirectItems)
                     if (artists.isNotEmpty()) {
                         add(
                             Material3MenuItemData(

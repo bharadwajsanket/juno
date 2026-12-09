@@ -136,12 +136,21 @@ class BackupRestoreViewModel @Inject constructor(
                 statusMessage = null,
                 errorMessage = null,
             )
-            junoArchiveManager.importPayload(payload, mode, categories).onSuccess {
+            junoArchiveManager.importPayload(payload, mode, categories).onSuccess { summary ->
+                val details = buildString {
+                    append("Imported .juno (${mode.name.lowercase()}): ")
+                    append("${summary.playlistsRestored} playlists, ")
+                    append("${summary.tracksRestored} tracks, ")
+                    append("${summary.historyRestored} history restored")
+                    val skipped = summary.playlistsSkipped + summary.tracksSkipped + summary.historySkipped
+                    if (skipped > 0) append(" ($skipped skipped)")
+                    if (summary.missingLocalFiles > 0) append(" • ${summary.missingLocalFiles} local files missing")
+                }
                 _junoArchiveState.value = _junoArchiveState.value.copy(
                     isBusy = false,
                     pendingImportPayload = null,
                     pendingImportSummary = null,
-                    statusMessage = "Imported .juno archive (${mode.name.lowercase()} mode) successfully.",
+                    statusMessage = details,
                 )
             }.onFailure { err ->
                 reportException(err)

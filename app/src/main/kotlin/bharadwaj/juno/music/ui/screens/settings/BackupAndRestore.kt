@@ -113,6 +113,7 @@ fun BackupAndRestore(
     val coroutineScope = rememberCoroutineScope()
 
     val junoArchiveState by viewModel.junoArchiveState.collectAsState()
+    var showPrepareUninstallDialog by rememberSaveable { mutableStateOf(false) }
 
     val junoExportLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -205,6 +206,12 @@ fun BackupAndRestore(
                                 onClick = {
                                     junoImportLauncher.launch(arrayOf("*/*"))
                                 }
+                            ),
+                            Material3SettingsItem(
+                                title = { Text("Prepare for Uninstall / Back Up My Data") },
+                                description = { Text("Save a verified .juno archive before uninstalling or switching devices") },
+                                icon = painterResource(R.drawable.lock_open),
+                                onClick = { showPrepareUninstallDialog = true }
                             )
                         )
                     )
@@ -314,6 +321,37 @@ fun BackupAndRestore(
             }
         }
     )
+
+    if (showPrepareUninstallDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrepareUninstallDialog = false },
+            title = { Text("Prepare for Uninstall") },
+            text = {
+                Text(
+                    text = "Uninstalling JUNO normally removes private local app data.\n\n" +
+                        "Android Auto Backup is enabled for your database and settings, but its availability depends on your device backup settings and Google account.\n\n" +
+                        "To guarantee recovery after reinstalling, export a verified .juno archive containing your playlists, liked songs, listening history, play counts, profile name, appearance, mini-player, and equalizer settings to a folder you control.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPrepareUninstallDialog = false
+                        val dateStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                        junoExportLauncher.launch("juno-uninstall-backup-$dateStr.juno")
+                    },
+                ) {
+                    Text("Export .juno Archive")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPrepareUninstallDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
 
     junoArchiveState.pendingImportSummary?.let { summary ->
         AlertDialog(

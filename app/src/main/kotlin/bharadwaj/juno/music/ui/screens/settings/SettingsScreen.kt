@@ -220,6 +220,13 @@ private val settingsSearchItems: List<SettingsSearchItem> = listOf(
         category = "Account",
         keywords = listOf("spotify", "import", "playlists", "transfer", "migrate"),
         route = "settings/spotify_import"
+    ),
+    SettingsSearchItem(
+        title = "Music Services",
+        subtitle = "Configure YouTube Music and optional Spotify redirects",
+        category = "Integrations",
+        keywords = listOf("integrations", "music services", "spotify", "youtube music", "redirect", "open in"),
+        route = "settings/integrations/music_services"
     )
 )
 
@@ -488,6 +495,18 @@ fun SettingsScreen(
                             title = { Text("About") },
                             description = { Text("App version, changelog, and open-source credits") },
                             onClick = { navController.navigate("settings/about") }
+                        )
+                    )
+                )
+
+                Material3SettingsGroup(
+                    title = "Integrations",
+                    items = listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.globe_search),
+                            title = { Text("Music Services") },
+                            description = { Text("YouTube Music & optional Spotify redirect preferences") },
+                            onClick = { navController.navigate("settings/integrations/music_services") }
                         )
                     )
                 )

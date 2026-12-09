@@ -46,6 +46,7 @@ import bharadwaj.juno.music.ui.screens.settings.AccountSettingsScreen
 import bharadwaj.juno.music.ui.screens.settings.StorageSettings
 import bharadwaj.juno.music.ui.screens.settings.DownloadsSettings
 import bharadwaj.juno.music.ui.screens.settings.ThemeScreen
+import bharadwaj.juno.music.ui.screens.settings.MusicServicesSettings
 import bharadwaj.juno.music.ui.screens.recognition.RecognitionScreen
 import bharadwaj.juno.music.ui.screens.recognition.RecognitionHistoryScreen
 import bharadwaj.juno.music.ui.screens.settings.UpdateSettings
@@ -369,6 +370,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/spotify_import") {
         SpotifyImportScreen(navController)
+    }
+
+    composable("settings/integrations/music_services") {
+        MusicServicesSettings(navController, scrollBehavior)
     }
 
 
