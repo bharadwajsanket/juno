@@ -934,7 +934,7 @@ fun AlbumScreen(
                                     type = "text/plain"
                                     putExtra(
                                         android.content.Intent.EXTRA_TEXT,
-                                        "https://juno.music/playlist?list=${albumWithSongs.album.playlistId}"
+                                        "https://www.youtube.com/playlist?list=${albumWithSongs.album.playlistId}"
                                     )
                                 }
                                 context.startActivity(

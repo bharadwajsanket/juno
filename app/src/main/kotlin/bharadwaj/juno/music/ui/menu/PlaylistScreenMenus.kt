@@ -154,7 +154,7 @@ fun LocalPlaylistMenu(
                 },
                 onClick = {
                     val shareText = if (isYouTubePlaylist) {
-                        "https://juno.music/playlist?list=${playlist.playlist.browseId}"
+                        "https://www.youtube.com/playlist?list=${playlist.playlist.browseId}"
                     } else {
                         songs.joinToString("\n") { it.song.song.title }
                     }

@@ -2048,7 +2048,7 @@ fun BottomSheetPlayer(
                             }
                         }
 
-                        // ── Exactly 6 Individual Secondary Buttons in a SINGLE Row ──
+                        // ── 5 Individual Secondary Buttons in a SINGLE Row ──
                         Row(
                             modifier = Modifier
                                 .then(if (isLandscape) Modifier.width(440.dp) else Modifier.fillMaxWidth())
@@ -2077,17 +2077,7 @@ fun BottomSheetPlayer(
                                 }
                             )
 
-                            // 3. Equalizer
-                            SecondaryIconButton(
-                                icon = R.drawable.equalizer,
-                                contentDesc = "Equalizer",
-                                onClick = {
-                                    hapticManager.performHaptic(HapticType.LIGHT)
-                                    navController.navigate("settings/equalizer")
-                                }
-                            )
-
-                            // 4. Shuffle
+                            // 3. Shuffle
                             val isShuffleActive = shuffleModeEnabled
                             SecondaryIconButton(
                                 icon = if (isShuffleActive) R.drawable.shuffle_on else R.drawable.shuffle,
@@ -3059,17 +3049,7 @@ fun BottomSheetPlayer(
                                                 }
                                             )
 
-                                            // 2. Equalizer
-                                            LsSecondaryButton(
-                                                icon = R.drawable.equalizer,
-                                                contentDesc = "Equalizer",
-                                                onClick = {
-                                                    hapticManager.performHaptic(HapticType.LIGHT)
-                                                    navController.navigate("settings/equalizer")
-                                                }
-                                            )
-
-                                            // 3. Queue
+                                            // 2. Queue
                                             LsSecondaryButton(
                                                 icon = R.drawable.queue_music,
                                                 contentDesc = "Queue",

@@ -44,7 +44,7 @@ data class PlaylistEntity(
     val shareLink: String?
         get() {
             return if (browseId != null)
-                "https://juno.music/playlist?list=$browseId"
+                "https://www.youtube.com/playlist?list=$browseId"
             else null
         }
 

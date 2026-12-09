@@ -317,7 +317,7 @@ fun ShareStoryDialog(
                                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                                     type = "image/png"
                                                     putExtra(Intent.EXTRA_STREAM, uri)
-                                                    putExtra(Intent.EXTRA_TEXT, "https://juno.music/watch?v=${mediaMetadata.id}")
+                                                    putExtra(Intent.EXTRA_TEXT, "https://www.youtube.com/watch?v=${mediaMetadata.id}")
                                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                 }
                                                 context.startActivity(Intent.createChooser(shareIntent, "Share Story"))
@@ -381,7 +381,7 @@ fun ShareStoryDialog(
                                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                                 type = "image/png"
                                                 putExtra(Intent.EXTRA_STREAM, uri)
-                                                putExtra(Intent.EXTRA_TEXT, "${mediaMetadata.title} - ${mediaMetadata.artists.joinToString { it.name }}\nhttps://juno.music/watch?v=${mediaMetadata.id}")
+                                                putExtra(Intent.EXTRA_TEXT, "${mediaMetadata.title} - ${mediaMetadata.artists.joinToString { it.name }}\nhttps://www.youtube.com/watch?v=${mediaMetadata.id}")
                                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                             }
                                             context.startActivity(Intent.createChooser(shareIntent, "Share Story"))
@@ -434,7 +434,7 @@ fun ShareStoryDialog(
                                 label = "Copy Link",
                                 onClick = {
                                     hapticManager.performHaptic(HapticType.LIGHT)
-                                    val link = "https://juno.music/watch?v=${mediaMetadata.id}"
+                                    val link = "https://www.youtube.com/watch?v=${mediaMetadata.id}"
                                     clipboardManager.setText(AnnotatedString(link))
                                     Toast.makeText(context, "Song link copied!", Toast.LENGTH_SHORT).show()
                                 }
