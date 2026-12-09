@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +56,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.datastore.preferences.core.edit
 import bharadwaj.juno.music.R
 import bharadwaj.juno.music.constants.LocalProfileNameKey
+import bharadwaj.juno.music.constants.OnboardingCompletedKey
 import bharadwaj.juno.music.utils.HapticManager
 import bharadwaj.juno.music.utils.HapticType
+import bharadwaj.juno.music.utils.dataStore
 import bharadwaj.juno.music.utils.rememberPreference
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 /**
@@ -131,12 +138,26 @@ fun WelcomeDialog(
     }
     val previewName = nameInput.trim().ifEmpty { "Listener" }
 
-    val finishSetup = {
-        focusManager.clearFocus()
-        onLocalProfileNameChange(nameInput.trim())
-        hapticManager.performHaptic(HapticType.MEDIUM)
-        onComplete()
-        onDismissRequest()
+    val scope = rememberCoroutineScope()
+    var isSaving by remember { mutableStateOf(false) }
+
+    val finishSetup: () -> Unit = {
+        if (!isSaving) {
+            isSaving = true
+            focusManager.clearFocus()
+            hapticManager.performHaptic(HapticType.MEDIUM)
+            val trimmedName = nameInput.trim()
+            scope.launch {
+                withContext(NonCancellable) {
+                    context.applicationContext.dataStore.edit { prefs ->
+                        prefs[LocalProfileNameKey] = trimmedName
+                        prefs[OnboardingCompletedKey] = true
+                    }
+                }
+                onComplete()
+                onDismissRequest()
+            }
+        }
     }
 
     Dialog(
