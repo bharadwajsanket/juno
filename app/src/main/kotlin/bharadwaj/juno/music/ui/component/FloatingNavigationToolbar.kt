@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import bharadwaj.juno.music.ui.screens.Screens
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
 import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
@@ -265,47 +266,52 @@ fun FloatingNavigationToolbar(
         Box(
             modifier = Modifier
                 .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .then(
-                    if (useBackdropGlass && appBackdrop != null) {
-                        Modifier.drawBackdrop(
-                            backdrop = appBackdrop,
-                            shape = { pillShape },
-                            effects = {
-                                colorControls(saturation = 1.55f)
-                                blur(outerBlurPx)
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    lens(
-                                        refractionHeight = outerRefractionHeightPx,
-                                        refractionAmount = outerRefractionAmountPx,
-                                        depthEffect = true,
-                                        chromaticAberration = true,
-                                    )
-                                }
-                            },
-                            highlight = { outerHighlight },
-                            shadow = { Shadow.Default },
-                            innerShadow = { outerInnerShadow },
-                            onDrawSurface = {
-                                drawRect(color = outerTint, size = size)
-                            },
-                            backdropScale = GlassScale,
-                        )
-                    } else {
-                        Modifier
-                            .shadow(elevation = 10.dp, shape = pillShape, clip = false)
-                            .clip(pillShape)
-                            .background(color = fallbackBg, shape = pillShape)
-                            .border(
-                                width = 0.75.dp,
-                                color = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f),
-                                shape = pillShape,
-                            )
-                    },
-                )
-                .padding(PillInset),
+                .fillMaxWidth(),
         ) {
-            // 1. Resting optical capsule behind the tabs (fades gently as foreground droplet swells)
+            // 1. Clipped outer Liquid Glass pill background (matchParentSize so it never clips sibling droplet)
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        if (useBackdropGlass && appBackdrop != null) {
+                            Modifier.drawBackdrop(
+                                backdrop = appBackdrop,
+                                shape = { pillShape },
+                                effects = {
+                                    colorControls(saturation = 1.55f)
+                                    blur(outerBlurPx)
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        lens(
+                                            refractionHeight = outerRefractionHeightPx,
+                                            refractionAmount = outerRefractionAmountPx,
+                                            depthEffect = true,
+                                            chromaticAberration = true,
+                                        )
+                                    }
+                                },
+                                highlight = { outerHighlight },
+                                shadow = { Shadow.Default },
+                                innerShadow = { outerInnerShadow },
+                                onDrawSurface = {
+                                    drawRect(color = outerTint, size = size)
+                                },
+                                backdropScale = GlassScale,
+                            )
+                        } else {
+                            Modifier
+                                .shadow(elevation = 10.dp, shape = pillShape, clip = false)
+                                .clip(pillShape)
+                                .background(color = fallbackBg, shape = pillShape)
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.08f),
+                                    shape = pillShape,
+                                )
+                        },
+                    ),
+            )
+
+            // 2. Resting optical capsule behind the tabs (fades gently as foreground droplet swells)
             if (tabWidthPx > 0f && rowSize.height > 0) {
                 val lensWidthDp = with(density) { tabWidthPx.toDp() }
                 val lensHeightDp = with(density) { rowSize.height.toDp() }
@@ -315,6 +321,7 @@ fun FloatingNavigationToolbar(
 
                 Box(
                     modifier = Modifier
+                        .padding(PillInset)
                         .width(lensWidthDp)
                         .height(lensHeightDp)
                         .graphicsLayer {
@@ -333,10 +340,11 @@ fun FloatingNavigationToolbar(
                 )
             }
 
-            // 2. Navigation items row (recorded into tabsLayerBackdrop for droplet magnification)
+            // 3. Navigation items row (recorded into tabsLayerBackdrop for droplet magnification)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(PillInset)
                     .onSizeChanged { rowSize = it }
                     .then(
                         if (useBackdropGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -459,6 +467,8 @@ fun FloatingNavigationToolbar(
 
                 Box(
                     modifier = Modifier
+                        .padding(PillInset)
+                        .zIndex(1f)
                         .width(lensWidthDp)
                         .height(lensHeightDp)
                         .drawBackdrop(
