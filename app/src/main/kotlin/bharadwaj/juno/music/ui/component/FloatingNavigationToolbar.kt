@@ -1,9 +1,11 @@
 /*
  * Adapted from BitChord's FloatingBottomBar (GPL-3.0, kushagrasinghx/BitChord)
- * for JUNO's navigation destinations, Haze backdrop, JTE theming, and haptics.
+ * for JUNO's navigation destinations, Kyant0/backdrop optical glass, JTE theming,
+ * press-and-hold magnification, and velocity-aware drag physics.
  */
 package bharadwaj.juno.music.ui.component
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,9 +14,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,17 +46,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -63,8 +72,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bharadwaj.juno.music.ui.screens.Screens
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
-import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
 import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberLayerBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.drawBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.effects.blur
+import bharadwaj.juno.music.ui.theme.backdrop.effects.colorControls
+import bharadwaj.juno.music.ui.theme.backdrop.effects.lens
+import bharadwaj.juno.music.ui.theme.backdrop.highlight.Highlight
+import bharadwaj.juno.music.ui.theme.backdrop.highlight.HighlightStyle
+import bharadwaj.juno.music.ui.theme.backdrop.shadow.InnerShadow
+import bharadwaj.juno.music.ui.theme.backdrop.shadow.Shadow
 import bharadwaj.juno.music.utils.HapticManager
 import bharadwaj.juno.music.utils.HapticType
 import dev.chrisbanes.haze.HazeState
@@ -74,25 +91,34 @@ import kotlin.math.roundToInt
 private val PillInset = 4.dp
 private val NavBarGutter = 18.dp
 private val NavBarLift = 6.dp
-private val TabVerticalPadding = 5.dp
-private val TabIconSize = 22.dp
-private val TabIconLabelGap = 1.dp
-private const val Stretch = 0.16f
-private const val Squash = 0.5f
+private val TabVerticalPadding = 7.dp
+private val TabIconSize = 23.dp
+private val TabIconLabelGap = 2.dp
+private const val GlassScale = 0.33f
+private const val Stretch = 0.14f
+private const val Squash = 0.45f
+private const val PressMagnify = 0.055f
 
 private val GlassSpring: AnimationSpec<Float> = spring(
     dampingRatio = 0.72f,
     stiffness = 320f,
 )
 
+private val PressSpring: AnimationSpec<Float> = spring(
+    dampingRatio = 0.68f,
+    stiffness = 380f,
+)
+
 /**
  * JUNO Liquid Glass Floating Navigation Pill.
  *
- * Adapted from BitChord's `FloatingBottomBar`:
- * - Continuous horizontal rounded pill (`RoundedCornerShape(50)`)
- * - Haze-backed frosted glass with directional top-edge specular rim
- * - Spring-driven sliding selection pill with liquid stretch/squash during travel
- * - Horizontal drag scrubbing across destinations with haptic feedback
+ * - Layered optical glass outer pill with backdrop refraction, directional specular rim,
+ *   and subtle inner shadow depth (via Kyant0/backdrop).
+ * - Selected optical glass lens exported over the outer glass layer with edge refraction,
+ *   restrained chromatic dispersion, and directional rim highlights.
+ * - Press-and-hold progressive magnification + intensified edge optics.
+ * - Continuous finger-tracking horizontal drag with velocity-aware stretch/squash physics
+ *   and boundary crossing haptics.
  */
 @Composable
 fun FloatingNavigationToolbar(
@@ -106,8 +132,10 @@ fun FloatingNavigationToolbar(
     val context = LocalContext.current
     val hapticManager = remember { HapticManager.getInstance(context) }
     val density = LocalDensity.current
+    val viewConfig = LocalViewConfiguration.current
     val reducedMotion = JunoLiquidGlass.isReducedMotionEnabled()
     val glassSpec: AnimationSpec<Float> = if (reducedMotion) snap() else GlassSpring
+    val pressSpec: AnimationSpec<Float> = if (reducedMotion) snap() else PressSpring
     val isDark = pureBlack || isSystemInDarkTheme() || MaterialTheme.colorScheme.surface.luminance() <= 0.5f
 
     val pillShape = remember { RoundedCornerShape(percent = 50) }
@@ -115,6 +143,9 @@ fun FloatingNavigationToolbar(
     val selectedIndex = tabs.indexOfFirst { isSelected(it) }.coerceAtLeast(0)
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var isPressed by remember { mutableStateOf(false) }
+    var dragVelocityPx by remember { mutableFloatStateOf(0f) }
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     val gapPx = with(density) { 4.dp.toPx() }
     val n = tabs.size.coerceAtLeast(1)
@@ -123,6 +154,7 @@ fun FloatingNavigationToolbar(
     val tabStepPx = if (rowSize.width > 0) (rowSize.width + gapPx) / n else 0f
 
     val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentTabWidthPx by rememberUpdatedState(tabWidthPx)
     val currentTabStepPx by rememberUpdatedState(tabStepPx)
     val currentLastIndex by rememberUpdatedState(tabs.lastIndex.coerceAtLeast(0))
     val currentTabs by rememberUpdatedState(tabs)
@@ -134,31 +166,83 @@ fun FloatingNavigationToolbar(
 
     val animatedPillOffset by animateFloatAsState(
         targetValue = pillTargetPx,
-        animationSpec = glassSpec,
+        animationSpec = if (isDragging) snap() else glassSpec,
         label = "junoLiquidPillOffset",
     )
 
-    val lag = if (tabStepPx > 0f) {
+    val pressProgress by animateFloatAsState(
+        targetValue = if ((isPressed || isDragging) && !reducedMotion) 1f else 0f,
+        animationSpec = pressSpec,
+        label = "junoLiquidPress",
+    )
+
+    val travelLag = if (tabStepPx > 0f && !reducedMotion) {
         (abs(pillTargetPx - animatedPillOffset) / tabStepPx).coerceIn(0f, 1f)
     } else 0f
+    val velocityDeform = if (isDragging && !reducedMotion) {
+        (abs(dragVelocityPx) / 2600f).coerceIn(0f, 0.75f)
+    } else 0f
+    val motionStretch = maxOf(travelLag, velocityDeform)
 
     var lastHapticTab by remember { mutableIntStateOf(selectedIndex) }
     LaunchedEffect(selectedIndex) {
-        dragOffset = 0f
+        if (!isDragging) {
+            dragOffset = 0f
+            dragVelocityPx = 0f
+        }
         lastHapticTab = selectedIndex
     }
 
+    val appBackdrop = LocalAppBackdrop.current
     val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() &&
         !reducedMotion &&
-        LocalAppBackdrop.current != null
+        appBackdrop != null
+    val glassLayerBackdrop = rememberLayerBackdrop()
+
+    val outerBlurPx = with(density) { 8.dp.toPx() } * GlassScale
+    val outerRefractionHeightPx = with(density) { 24.dp.toPx() } * GlassScale
+    val outerRefractionAmountPx = with(density) { 24.dp.toPx() } * GlassScale
+    val outerTint = if (isDark) {
+        Color(0xFF121212).copy(alpha = 0.34f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.38f)
+    }
+    val outerHighlight = remember(isDark) {
+        Highlight(
+            width = 0.75.dp,
+            blurRadius = 0.5.dp,
+            alpha = if (isDark) 0.85f else 1f,
+            style = HighlightStyle.Default(
+                color = Color.White.copy(alpha = if (isDark) 0.42f else 0.78f),
+                angle = 45f,
+                falloff = 1.15f,
+            ),
+        )
+    }
+    val outerInnerShadow = remember(isDark) {
+        InnerShadow(
+            radius = 12.dp,
+            offset = androidx.compose.ui.unit.DpOffset(0.dp, 2.dp),
+            color = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f),
+            alpha = 1f,
+        )
+    }
 
     val indicatorFill = if (isDark) {
-        Color.White.copy(alpha = 0.22f)
+        Color.White.copy(alpha = 0.14f + 0.06f * pressProgress)
     } else {
-        Color.White.copy(alpha = 0.72f)
+        Color.White.copy(alpha = 0.54f + 0.14f * pressProgress)
     }
-    val indicatorTopRim = if (isDark) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.95f)
-    val indicatorBottomRim = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val indicatorTopRim = if (isDark) {
+        Color.White.copy(alpha = 0.45f + 0.25f * pressProgress)
+    } else {
+        Color.White.copy(alpha = 0.92f)
+    }
+    val indicatorBottomRim = if (isDark) {
+        Color.White.copy(alpha = 0.10f)
+    } else {
+        Color.Black.copy(alpha = 0.07f)
+    }
 
     val fallbackBg = when {
         pureBlack -> Color(0xFF0A0A0A).copy(alpha = 0.88f)
@@ -179,8 +263,31 @@ fun FloatingNavigationToolbar(
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .then(
-                    if (useBackdropGlass) {
-                        Modifier.liquidGlass(shape = pillShape, isDark = isDark)
+                    if (useBackdropGlass && appBackdrop != null) {
+                        Modifier.drawBackdrop(
+                            backdrop = appBackdrop,
+                            shape = { pillShape },
+                            effects = {
+                                colorControls(saturation = 1.48f)
+                                blur(outerBlurPx)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    lens(
+                                        refractionHeight = outerRefractionHeightPx,
+                                        refractionAmount = outerRefractionAmountPx,
+                                        depthEffect = true,
+                                        chromaticAberration = true,
+                                    )
+                                }
+                            },
+                            highlight = { outerHighlight },
+                            shadow = { Shadow.Default },
+                            innerShadow = { outerInnerShadow },
+                            onDrawSurface = {
+                                drawRect(color = outerTint, size = size)
+                            },
+                            exportedBackdrop = glassLayerBackdrop,
+                            backdropScale = GlassScale,
+                        )
                     } else {
                         Modifier
                             .shadow(elevation = 10.dp, shape = pillShape, clip = false)
@@ -196,23 +303,94 @@ fun FloatingNavigationToolbar(
                 .padding(PillInset),
         ) {
             if (tabWidthPx > 0f && rowSize.height > 0) {
-                Box(
-                    modifier = Modifier
-                        .width(with(density) { tabWidthPx.toDp() })
-                        .height(with(density) { rowSize.height.toDp() })
-                        .graphicsLayer {
-                            translationX = animatedPillOffset
-                            scaleX = 1f + lag * Stretch
-                            scaleY = 1f - lag * Stretch * Squash
-                        }
-                        .clip(pillShape)
-                        .background(color = indicatorFill, shape = pillShape)
-                        .border(
-                            width = 0.5.dp,
-                            brush = Brush.verticalGradient(listOf(indicatorTopRim, indicatorBottomRim)),
-                            shape = pillShape,
-                        ),
-                )
+                val lensWidthDp = with(density) { tabWidthPx.toDp() }
+                val lensHeightDp = with(density) { rowSize.height.toDp() }
+                val activeRefractionHeightPx = with(density) { (14f + 8f * pressProgress).dp.toPx() }
+                val activeRefractionAmountPx = with(density) { (12f + 10f * pressProgress).dp.toPx() }
+
+                val lensScaleX = (1f + pressProgress * PressMagnify + motionStretch * Stretch)
+                    .coerceAtMost(1.16f)
+                val lensScaleY = (1f + pressProgress * PressMagnify - motionStretch * Stretch * Squash)
+                    .coerceIn(0.92f, 1.07f)
+
+                val lensModifier = Modifier
+                    .width(lensWidthDp)
+                    .height(lensHeightDp)
+                    .then(
+                        if (useBackdropGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            Modifier.drawBackdrop(
+                                backdrop = glassLayerBackdrop,
+                                shape = { pillShape },
+                                layerBlock = {
+                                    translationX = animatedPillOffset
+                                    scaleX = lensScaleX
+                                    scaleY = lensScaleY
+                                },
+                                effects = {
+                                    lens(
+                                        refractionHeight = activeRefractionHeightPx,
+                                        refractionAmount = activeRefractionAmountPx,
+                                        depthEffect = true,
+                                        chromaticAberration = true,
+                                    )
+                                },
+                                highlight = {
+                                    Highlight(
+                                        width = (0.65f + 0.35f * pressProgress).dp,
+                                        blurRadius = (0.35f + 0.25f * pressProgress).dp,
+                                        alpha = 0.85f + 0.15f * pressProgress,
+                                        style = HighlightStyle.Default(
+                                            color = indicatorTopRim,
+                                            angle = 45f,
+                                            falloff = 1.05f,
+                                        ),
+                                    )
+                                },
+                                shadow = null,
+                                innerShadow = {
+                                    InnerShadow(
+                                        radius = (8f + 4f * pressProgress).dp,
+                                        offset = androidx.compose.ui.unit.DpOffset(0.dp, 1.5.dp),
+                                        color = if (isDark) {
+                                            Color.White.copy(alpha = 0.08f + 0.06f * pressProgress)
+                                        } else {
+                                            Color.White.copy(alpha = 0.28f + 0.14f * pressProgress)
+                                        },
+                                        alpha = 1f,
+                                    )
+                                },
+                                onDrawSurface = {
+                                    drawRect(color = indicatorFill, size = size)
+                                    val sheenAlpha = (if (isDark) 0.08f else 0.22f) + 0.08f * pressProgress
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = sheenAlpha),
+                                                Color.Transparent,
+                                            ),
+                                        ),
+                                        size = size,
+                                    )
+                                },
+                            )
+                        } else {
+                            Modifier
+                                .graphicsLayer {
+                                    translationX = animatedPillOffset
+                                    scaleX = lensScaleX
+                                    scaleY = lensScaleY
+                                }
+                                .clip(pillShape)
+                                .background(color = indicatorFill, shape = pillShape)
+                                .border(
+                                    width = (0.5f + 0.3f * pressProgress).dp,
+                                    brush = Brush.verticalGradient(listOf(indicatorTopRim, indicatorBottomRim)),
+                                    shape = pillShape,
+                                )
+                        },
+                    )
+
+                Box(modifier = lensModifier)
             }
 
             Row(
@@ -220,41 +398,76 @@ fun FloatingNavigationToolbar(
                     .fillMaxWidth()
                     .onSizeChanged { rowSize = it }
                     .pointerInput(Unit) {
-                        var totalDrag = 0f
-                        var dragStartIndex = currentSelectedIndex
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                totalDrag = 0f
-                                dragStartIndex = currentSelectedIndex
-                            },
-                            onDragCancel = { dragOffset = 0f },
-                            onDragEnd = {
-                                val step = currentTabStepPx
-                                if (step > 0f) {
-                                    val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
+                        val touchSlop = viewConfig.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val step = currentTabStepPx
+                            val width = currentTabWidthPx
+                            val downIndex = if (step > 0f && width > 0f) {
+                                ((down.position.x) / step)
+                                    .toInt()
+                                    .coerceIn(0, currentLastIndex)
+                            } else currentSelectedIndex
+
+                            isPressed = true
+                            val velocityTracker = VelocityTracker()
+                            velocityTracker.addPosition(down.uptimeMillis, down.position)
+
+                            var dragStarted = false
+                            var totalDeltaX = 0f
+                            val dragStartIndex = currentSelectedIndex
+                            val pointerId = down.id
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                if (!change.pressed) {
+                                    // Pointer released
+                                    if (dragStarted && step > 0f) {
+                                        val vx = velocityTracker.calculateVelocity().x
+                                        val projectedDelta = totalDeltaX + vx * 0.08f
+                                        val finalIndex = (dragStartIndex + projectedDelta / step)
+                                            .roundToInt()
+                                            .coerceIn(0, currentLastIndex)
+                                        if (finalIndex != currentSelectedIndex && finalIndex in currentTabs.indices) {
+                                            currentOnItemClick(currentTabs[finalIndex], false)
+                                        }
+                                    } else if (!dragStarted && downIndex in currentTabs.indices) {
+                                        val tappedScreen = currentTabs[downIndex]
+                                        hapticManager.performHaptic(HapticType.MEDIUM)
+                                        currentOnItemClick(tappedScreen, downIndex == currentSelectedIndex)
+                                    }
+                                    isPressed = false
+                                    isDragging = false
+                                    dragOffset = 0f
+                                    dragVelocityPx = 0f
+                                    break
+                                }
+
+                                val delta = change.positionChange()
+                                if (!dragStarted && abs(change.position.x - down.position.x) > touchSlop) {
+                                    dragStarted = true
+                                    isDragging = true
+                                }
+
+                                if (dragStarted && step > 0f) {
+                                    change.consume()
+                                    totalDeltaX += delta.x
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    dragVelocityPx = velocityTracker.calculateVelocity().x
+
+                                    val absoluteIndexFloat = (dragStartIndex + totalDeltaX / step)
                                         .coerceIn(0f, currentLastIndex.toFloat())
-                                    val newIndex = absoluteIndexFloat.roundToInt()
-                                    if (newIndex != currentSelectedIndex && newIndex in currentTabs.indices) {
-                                        currentOnItemClick(currentTabs[newIndex], false)
+                                    dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
+
+                                    val approxTab = absoluteIndexFloat.roundToInt()
+                                    if (approxTab != lastHapticTab) {
+                                        hapticManager.performHaptic(HapticType.LIGHT)
+                                        lastHapticTab = approxTab
                                     }
                                 }
-                                dragOffset = 0f
-                            },
-                            onHorizontalDrag = { _, delta ->
-                                val step = currentTabStepPx
-                                if (step <= 0f) return@detectHorizontalDragGestures
-                                totalDrag += delta
-                                val absoluteIndexFloat = (dragStartIndex + totalDrag / step)
-                                    .coerceIn(0f, currentLastIndex.toFloat())
-                                dragOffset = absoluteIndexFloat * step - currentSelectedIndex * step
-
-                                val approxTab = absoluteIndexFloat.roundToInt()
-                                if (approxTab != lastHapticTab) {
-                                    hapticManager.performHaptic(HapticType.LIGHT)
-                                    lastHapticTab = approxTab
-                                }
-                            },
-                        )
+                            }
+                        }
                     },
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -265,10 +478,11 @@ fun FloatingNavigationToolbar(
                     FloatingNavigationToolbarItem(
                         screen = screen,
                         selected = selected,
+                        pressMagnify = if (selected) pressProgress else 0f,
                         glassSpec = glassSpec,
                         selectedColor = baseContent,
                         unselectedColor = baseContent.copy(alpha = 0.62f),
-                        onClick = {
+                        onAccessibilityClick = {
                             hapticManager.performHaptic(HapticType.MEDIUM)
                             onItemClick(screen, isSelected(screen))
                         },
@@ -284,12 +498,14 @@ fun FloatingNavigationToolbar(
 private fun FloatingNavigationToolbarItem(
     screen: Screens,
     selected: Boolean,
+    pressMagnify: Float,
     glassSpec: AnimationSpec<Float>,
     selectedColor: Color,
     unselectedColor: Color,
-    onClick: () -> Unit,
+    onAccessibilityClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val labelText = stringResource(screen.titleId)
     val tintColor by animateColorAsState(
         targetValue = if (selected) selectedColor else unselectedColor,
         animationSpec = tween(durationMillis = 180),
@@ -297,29 +513,29 @@ private fun FloatingNavigationToolbarItem(
     )
 
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.07f else 1.0f,
+        targetValue = (if (selected) 1.07f else 1.0f) + pressMagnify * 0.04f,
         animationSpec = glassSpec,
         label = "junoNavIconScale",
     )
-
-    val interactionSource = remember { MutableInteractionSource() }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
+            .semantics(mergeDescendants = true) {
+                role = Role.Tab
+                this.selected = selected
+                onClick(label = labelText) {
+                    onAccessibilityClick()
+                    true
+                }
+            }
             .padding(vertical = TabVerticalPadding),
     ) {
         Icon(
             painter = painterResource(if (selected) screen.iconIdActive else screen.iconIdInactive),
-            contentDescription = stringResource(screen.titleId),
+            contentDescription = labelText,
             tint = tintColor,
             modifier = Modifier
                 .size(TabIconSize)
@@ -330,9 +546,9 @@ private fun FloatingNavigationToolbarItem(
         )
         Spacer(Modifier.height(TabIconLabelGap))
         Text(
-            text = stringResource(screen.titleId),
+            text = labelText,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
+                fontSize = 10.5.sp,
                 letterSpacing = 0.35.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),

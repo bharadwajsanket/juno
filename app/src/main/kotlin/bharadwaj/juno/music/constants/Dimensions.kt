@@ -12,11 +12,11 @@ const val CONTENT_TYPE_ARTIST = 3
 const val CONTENT_TYPE_ALBUM = 4
 const val CONTENT_TYPE_PLAYLIST = 5
 
-val FloatingToolbarHeight = 62.dp
+val FloatingToolbarHeight = 66.dp
 val FloatingToolbarHorizontalPadding = 18.dp
 val FloatingToolbarBottomPadding = 8.dp
 val NavigationBarHeight = FloatingToolbarHeight
-val SlimNavBarHeight = 62.dp
+val SlimNavBarHeight = 66.dp
 val MiniPlayerHeight = 72.dp
 val MinMiniPlayerHeight = 16.dp
 val MiniPlayerBottomSpacing = 10.dp
