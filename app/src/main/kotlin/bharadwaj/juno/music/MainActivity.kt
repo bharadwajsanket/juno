@@ -174,6 +174,8 @@ import bharadwaj.juno.music.ui.component.BottomSheetMenu
 import bharadwaj.juno.music.ui.component.BottomSheetPage
 import bharadwaj.juno.music.ui.component.BottomSheetPageState
 import bharadwaj.juno.music.ui.component.FloatingNavigationToolbar
+import bharadwaj.juno.music.ui.component.LocalAdaptiveNavigationState
+import bharadwaj.juno.music.ui.component.rememberAdaptiveNavigationState
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
 import bharadwaj.juno.music.ui.component.LocalBottomSheetPageState
@@ -837,6 +839,10 @@ class MainActivity : ComponentActivity() {
                 val ringtoneViewModel: RingtoneViewModel = viewModel()
                 val ringtoneUiState by ringtoneViewModel.uiState.collectAsState()
                 val hazeState = remember { HazeState() }
+                val adaptiveNavState = rememberAdaptiveNavigationState()
+                LaunchedEffect(currentRoute, playerBottomSheetState.isExpanded) {
+                    adaptiveNavState.expand()
+                }
                 val windowBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background
                 val appBackdrop = rememberLayerBackdrop {
                     drawRect(windowBg)
@@ -847,6 +853,7 @@ class MainActivity : ComponentActivity() {
 
                 CompositionLocalProvider(
                     LocalAppBackdrop provides appBackdrop,
+                    LocalAdaptiveNavigationState provides adaptiveNavState,
                     LocalMenuState provides rootMenuState,
                     LocalBottomSheetPageState provides rootBottomSheetPageState,
                     LocalRingtoneViewModel provides ringtoneViewModel,
@@ -977,7 +984,9 @@ class MainActivity : ComponentActivity() {
                                     popExitTransition = {
                                         JUNOMotion.NavPopExit
                                     },
-                                    modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                                    modifier = Modifier
+                                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                                        .nestedScroll(adaptiveNavState.nestedScrollConnection)
                                 ) {
                                     navigationBuilder(
                                         navController = navController,

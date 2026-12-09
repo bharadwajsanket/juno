@@ -116,7 +116,13 @@ import bharadwaj.juno.music.R
 import bharadwaj.juno.music.constants.CropAlbumArtKey
 import bharadwaj.juno.music.constants.DarkModeKey
 import bharadwaj.juno.music.constants.MiniPlayerBackgroundStyleKey
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.lerp
+import bharadwaj.juno.music.constants.FloatingToolbarBottomPadding
+import bharadwaj.juno.music.constants.FloatingToolbarHeight
+import bharadwaj.juno.music.constants.MiniPlayerBottomSpacing
 import bharadwaj.juno.music.constants.MiniPlayerHeight
+import bharadwaj.juno.music.ui.component.LocalAdaptiveNavigationState
 import bharadwaj.juno.music.constants.PlayerBackgroundStyle
 import bharadwaj.juno.music.constants.PureBlackMiniPlayerKey
 import bharadwaj.juno.music.constants.SwipeSensitivityKey
@@ -338,6 +344,22 @@ private fun NewMiniPlayer(
     val errorColor = MaterialTheme.colorScheme.error
 
     val miniPillShape = remember { RoundedCornerShape(percent = 50) }
+    val adaptiveNavState = LocalAdaptiveNavigationState.current
+    val reducedMotion = JunoLiquidGlass.isReducedMotionEnabled()
+    val compactProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (adaptiveNavState?.isCompact == true) 1f else 0f,
+        animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(
+            dampingRatio = 0.80f,
+            stiffness = 360f,
+        ),
+        label = "miniPlayerAdaptiveCompact",
+    )
+    val currentMiniHeight = lerp(MiniPlayerHeight, 56.dp, compactProgress)
+    val currentHorizontalMargin = lerp(18.dp, 18.dp + 54.dp + 10.dp, compactProgress)
+    val compactSlideDownDp = FloatingToolbarHeight + FloatingToolbarBottomPadding + MiniPlayerBottomSpacing + MiniPlayerHeight - 61.dp
+    val currentArtSize = lerp(48.dp, 40.dp, compactProgress)
+    val currentRowPadH = lerp(12.dp, 8.dp, compactProgress)
+    val currentRowPadV = lerp(8.dp, 6.dp, compactProgress)
 
     Box(
         modifier = modifier
@@ -345,8 +367,11 @@ private fun NewMiniPlayer(
             .wrapContentWidth(Alignment.CenterHorizontally)
             .widthIn(max = 420.dp)
             .height(MiniPlayerHeight)
+            .graphicsLayer {
+                translationY = compactSlideDownDp.toPx() * compactProgress
+            }
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = currentHorizontalMargin)
             .let { baseModifier ->
                 if (swipeThumbnail) {
                     baseModifier.pointerInput(Unit) {
@@ -410,7 +435,8 @@ private fun NewMiniPlayer(
         Box(
             modifier = Modifier
                 .then(if (isTabletLandscape) Modifier.width(480.dp).align(Alignment.Center) else Modifier.fillMaxWidth())
-                .height(MiniPlayerHeight)
+                .height(currentMiniHeight)
+                .align(Alignment.TopCenter)
                 .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
                 .then(
                     if (useBackdropGlass) {
@@ -465,12 +491,13 @@ private fun NewMiniPlayer(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = currentRowPadH, vertical = currentRowPadV),
             ) {
                 NewMiniPlayerThumbnail(
                     mediaMetadata = mediaMetadata,
                     outlineColor = outlineColor,
                     onSurfaceColor = onSurfaceColor,
+                    artSize = currentArtSize,
                 )
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -547,25 +574,29 @@ private fun NewMiniPlayer(
                     )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                val skipAlpha = (1f - compactProgress * 1.6f).coerceIn(0f, 1f)
+                if (skipAlpha > 0.01f) {
+                    Spacer(modifier = Modifier.width(lerp(6.dp, 0.dp, compactProgress)))
 
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .physicalClickable(
-                            enabled = canSkipNext && !isListenTogetherGuest,
-                            hapticType = HapticType.LIGHT,
-                            onClick = { playerConnection.player.seekToNext() }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(width = lerp(36.dp, 0.dp, compactProgress), height = 36.dp)
+                            .graphicsLayer { alpha = skipAlpha }
+                            .clip(CircleShape)
+                            .physicalClickable(
+                                enabled = canSkipNext && !isListenTogetherGuest && compactProgress < 0.5f,
+                                hapticType = HapticType.LIGHT,
+                                onClick = { playerConnection.player.seekToNext() }
+                            )
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.skip_next),
+                            contentDescription = stringResource(R.string.skip_next),
+                            tint = if (canSkipNext && !isListenTogetherGuest) onSurfaceColor else onSurfaceColor.copy(alpha = 0.38f),
+                            modifier = Modifier.size(20.dp)
                         )
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.skip_next),
-                        contentDescription = stringResource(R.string.skip_next),
-                        tint = if (canSkipNext && !isListenTogetherGuest) onSurfaceColor else onSurfaceColor.copy(alpha = 0.38f),
-                        modifier = Modifier.size(20.dp)
-                    )
+                    }
                 }
             }
 
@@ -608,6 +639,7 @@ private fun NewMiniPlayerThumbnail(
     mediaMetadata: MediaMetadata?,
     outlineColor: Color,
     onSurfaceColor: Color,
+    artSize: Dp = 48.dp,
 ) {
     AnimatedContent(
         targetState = mediaMetadata?.thumbnailUrl,
@@ -618,7 +650,7 @@ private fun NewMiniPlayerThumbnail(
     ) { url ->
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(artSize)
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .border(
