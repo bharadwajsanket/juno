@@ -326,15 +326,16 @@ private fun NewMiniPlayer(
     )
     
     val isDynamicBackground = miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
+    val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() && LocalAppBackdrop.current != null
+    val useDynamicSurfaceColors = isDynamicBackground && !useBackdropGlass
     val opacity = if (useDarkTheme) 0.97f else 1.0f
     val backgroundColor = (if (pureBlack && useDarkTheme) Color.Black else MaterialTheme.colorScheme.surfaceContainer).copy(alpha = opacity)
     
-    val primaryColor = if (isDynamicBackground) Color.White else MaterialTheme.colorScheme.primary
-    val outlineColor = if (isDynamicBackground) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
-    val onSurfaceColor = if (isDynamicBackground) Color.White else MaterialTheme.colorScheme.onSurface
+    val primaryColor = if (useDynamicSurfaceColors) Color.White else MaterialTheme.colorScheme.primary
+    val outlineColor = if (useDynamicSurfaceColors) Color.White.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
+    val onSurfaceColor = if (useDynamicSurfaceColors) Color.White else MaterialTheme.colorScheme.onSurface
     val errorColor = MaterialTheme.colorScheme.error
 
-    val useBackdropGlass = JunoLiquidGlass.isRealTimeBlurSupported() && LocalAppBackdrop.current != null
     val miniPillShape = remember { RoundedCornerShape(percent = 50) }
 
     Box(
@@ -539,7 +540,7 @@ private fun NewMiniPlayer(
                             }
                         ),
                         contentDescription = if (effectiveIsPlaying) stringResource(R.string.pause) else stringResource(R.string.play),
-                        tint = if (pureBlack) Color.White else if (useDarkTheme) Color.Black else Color.White,
+                        tint = if (pureBlack) Color.White else if (useDynamicSurfaceColors) Color.Black else MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
