@@ -46,6 +46,6 @@ When pulling a new upstream BitChord release or commit:
 5. Re-verify all patches listed in [JUNO_PATCHES.md](JUNO_PATCHES.md).
 6. Run the upstream compatibility & regression test suite:
    ```bash
-   ./gradlew testFossDebugUnitTest testGmsDebugUnitTest
+   ./gradlew :core:archive:testDebugUnitTest :app:testArm64FossDebugUnitTest :app:testArm64GmsDebugUnitTest
    ```
 7. Update the pinned commit SHA in this file and open a PR for review before merging to `main`.

@@ -2,6 +2,27 @@
 
 ---
 
+## v7.5.4 — Cosmic Resonance
+*Released: December 2026*
+
+### ✨ New & Redesigned
+- **Cosmic Resonance Identity** — New optical-glass Cosmic Resonance launcher, adaptive monochrome, splash, and About branding (`"Feel the Resonance."`).
+- **Liquid Glass Navigation & Surfaces** — Real-time AGSL `RuntimeShader` optical lens refraction, chromatic dispersion, press-and-hold magnification, continuous drag physics, and adaptive scroll contraction with Light/Dark/System theme parity.
+- **`.juno` Personal Archive** — Versioned, SHA-256 verified portable backup/restore for playlists, liked tracks, listening history, play counts, profile name, appearance/mini-player/gesture/redirect settings, and EQ presets, plus **Prepare for Uninstall / Back Up My Data**.
+- **Spotify Inbound Links** — Handle `open.spotify.com` and `spotify:` track, album, playlist, and artist links in JUNO using public metadata resolution.
+- **Bounded Liked-Song Cache** — Dedicated `512 MiB` LRU local cache (`@LikedCache`) for streamed liked songs, separate from full offline downloads.
+- **Welcome Setup & Mini-Player Customization** — Clean app-themed single-page onboarding, 6 mini-player background styles (`Follow Theme`, `Blur`, `Glow`, `Animated`, `Live Mesh`, `Glass`), and configurable mini-player gestures.
+
+### 🔧 Improved & Fixed
+- **Playback Startup Latency** — Added tuned Media3 `DefaultLoadControl` (`600ms` initial playback buffer, `1500ms` rebuffer), shared `OkHttpClient` connection pool, and cold-start cache preservation.
+- **Collapsed Mini-Player Touch Bounds** — Synchronized `BottomSheet` layout translation and pointer hit-testing with the collapsed mini-player pill so content above it remains responsive.
+- **Search Navigation** — Fixed unselected-tab tap release handling and cleared keyboard/focus on tab switches so navigating from Search works without pressing Back first.
+- **Main Player & Light Mode Glass** — Added Light Mode player styling, removed the redundant bottom Equalizer pill (5 clean bottom controls; EQ remains in 3-dot menu), and eliminated double-layered glass on SearchBar and ChipsRow.
+- **Canonical YouTube Share Links** — External sharing now emits public `https://www.youtube.com/...` URLs instead of `juno.music` links.
+- **APK Size Optimization** — Removed unused `youtubedl-android` native binaries and broken font files, reducing release APKs to ~35.5 MiB (FOSS) and ~37.7 MiB (GMS).
+
+---
+
 ## v6.5.4 — Playback Recovery & Notification Stabilization
 *Released: October 2026*
 
