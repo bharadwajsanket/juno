@@ -128,6 +128,7 @@ import bharadwaj.juno.music.models.MediaMetadata
 import bharadwaj.juno.music.playback.CastConnectionHandler
 import bharadwaj.juno.music.playback.PlayerConnection
 import bharadwaj.juno.music.ui.screens.settings.DarkMode
+import bharadwaj.juno.music.ui.theme.GlassLevel
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass
 import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
 import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
@@ -414,7 +415,7 @@ private fun NewMiniPlayer(
                 .then(
                     if (useBackdropGlass) {
                         val glassTint = if (isDynamicBackground && gradientColors.isNotEmpty()) {
-                            gradientColors.first().copy(alpha = 0.36f)
+                            gradientColors.first().copy(alpha = 0.22f)
                         } else {
                             null
                         }
@@ -422,6 +423,7 @@ private fun NewMiniPlayer(
                             shape = miniPillShape,
                             surfaceTint = glassTint,
                             isDark = useDarkTheme || pureBlack,
+                            level = GlassLevel.Secondary,
                         )
                     } else {
                         Modifier

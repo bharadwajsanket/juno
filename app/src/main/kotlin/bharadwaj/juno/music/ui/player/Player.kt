@@ -222,7 +222,13 @@ import bharadwaj.juno.music.ui.menu.PlayerMenu
 import bharadwaj.juno.music.ui.component.VolumeSlider
 import bharadwaj.juno.music.ui.screens.settings.DarkMode
 import bharadwaj.juno.music.ui.theme.PlayerColorExtractor
+import androidx.compose.runtime.CompositionLocalProvider
+import bharadwaj.juno.music.ui.theme.GlassLevel
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
+import bharadwaj.juno.music.ui.theme.LocalAppBackdrop
 import bharadwaj.juno.music.ui.theme.PlayerSliderColors
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.layerBackdrop
+import bharadwaj.juno.music.ui.theme.backdrop.backdrops.rememberLayerBackdrop
 import bharadwaj.juno.music.ui.theme.JUNOMotion
 import bharadwaj.juno.music.ui.theme.JUNOSpacing
 import bharadwaj.juno.music.ui.utils.ShowMediaInfo
@@ -823,6 +829,7 @@ fun BottomSheetPlayer(
 
     val backgroundAlpha = state.progress.coerceIn(0f, 1f)
     val isBatterySaver = bharadwaj.juno.music.ui.theme.rememberBatterySaverState()
+    val playerBackdrop = rememberLayerBackdrop()
 
     BottomSheet(
         state = state,
@@ -832,6 +839,7 @@ fun BottomSheetPlayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(bottomSheetBackgroundColor)
+                    .layerBackdrop(playerBackdrop)
             ) {
                 when (playerBackground) {
                     PlayerBackgroundStyle.BLUR -> {
@@ -1806,14 +1814,11 @@ fun BottomSheetPlayer(
                                         scaleX = prevScale
                                         scaleY = prevScale
                                     }
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.20f))
-                                    .border(
-                                        width = 1.dp,
-                                        brush = Brush.verticalGradient(
-                                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
-                                        ),
-                                        shape = CircleShape
+                                    .liquidGlass(
+                                        shape = CircleShape,
+                                        level = GlassLevel.Secondary,
+                                        isDark = !shouldUseDarkButtonColors,
+                                        pressProgress = if (isPrevPressed) 1f else 0f,
                                     )
                                     .clickable(
                                         interactionSource = prevInteraction,
@@ -1828,7 +1833,7 @@ fun BottomSheetPlayer(
                                 Icon(
                                     painter = painterResource(R.drawable.skip_previous),
                                     contentDescription = stringResource(R.string.skip_previous),
-                                    tint = if (canSkipPrevious && !isListenTogetherGuest) Color.White else Color.White.copy(alpha = 0.35f),
+                                    tint = if (canSkipPrevious && !isListenTogetherGuest) textButtonColor else textButtonColor.copy(alpha = 0.35f),
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
@@ -1870,21 +1875,13 @@ fun BottomSheetPlayer(
                                         scaleX = playScaleX
                                         scaleY = playScaleY
                                     }
-                                    .shadow(
-                                        elevation = 14.dp,
+                                    .liquidGlass(
                                         shape = playPauseCapsuleShape,
-                                        clip = false,
-                                        ambientColor = Color.Black.copy(alpha = 0.30f),
-                                        spotColor = Color.Black.copy(alpha = 0.45f)
-                                    )
-                                    .clip(playPauseCapsuleShape)
-                                    .background(Color.White)
-                                    .border(
-                                        width = 1.dp,
-                                        brush = Brush.verticalGradient(
-                                            listOf(Color.White.copy(alpha = 0.60f), Color.White.copy(alpha = 0.15f))
-                                        ),
-                                        shape = playPauseCapsuleShape
+                                        level = GlassLevel.Primary,
+                                        surfaceTint = Color.White.copy(alpha = if (shouldUseDarkButtonColors) 0.72f else 0.22f),
+                                        isDark = !shouldUseDarkButtonColors,
+                                        pressProgress = if (isPlayPressed) 1f else 0f,
+                                        enableMagnify = true,
                                     )
                                     .clickable(
                                         interactionSource = playPauseInteraction,
@@ -1919,7 +1916,7 @@ fun BottomSheetPlayer(
                                     Icon(
                                         painter = painterResource(targetIcon),
                                         contentDescription = null,
-                                        tint = Color.Black,
+                                        tint = if (shouldUseDarkButtonColors) Color.Black else Color.White,
                                         modifier = Modifier.size(34.dp)
                                     )
                                 }
@@ -1950,14 +1947,11 @@ fun BottomSheetPlayer(
                                         scaleX = nextScale
                                         scaleY = nextScale
                                     }
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.20f))
-                                    .border(
-                                        width = 1.dp,
-                                        brush = Brush.verticalGradient(
-                                            listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.08f))
-                                        ),
-                                        shape = CircleShape
+                                    .liquidGlass(
+                                        shape = CircleShape,
+                                        level = GlassLevel.Secondary,
+                                        isDark = !shouldUseDarkButtonColors,
+                                        pressProgress = if (isNextPressed) 1f else 0f,
                                     )
                                     .clickable(
                                         interactionSource = nextInteraction,
@@ -1972,7 +1966,7 @@ fun BottomSheetPlayer(
                                 Icon(
                                     painter = painterResource(R.drawable.skip_next),
                                     contentDescription = stringResource(R.string.skip_next),
-                                    tint = if (canSkipNext && !isListenTogetherGuest) Color.White else Color.White.copy(alpha = 0.35f),
+                                    tint = if (canSkipNext && !isListenTogetherGuest) textButtonColor else textButtonColor.copy(alpha = 0.35f),
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
@@ -2002,17 +1996,12 @@ fun BottomSheetPlayer(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .graphicsLayer { scaleX = scale; scaleY = scale }
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isActive) activeColor.copy(alpha = 0.22f)
-                                        else Color.White.copy(alpha = 0.08f),
-                                        CircleShape
-                                    )
-                                    .border(
-                                        width = 0.8.dp,
-                                        color = if (isActive) activeColor.copy(alpha = 0.5f)
-                                               else Color.White.copy(alpha = 0.12f),
-                                        shape = CircleShape
+                                    .liquidGlass(
+                                        shape = CircleShape,
+                                        level = GlassLevel.Subtle,
+                                        surfaceTint = if (isActive) activeColor.copy(alpha = 0.24f) else null,
+                                        isDark = !shouldUseDarkButtonColors,
+                                        pressProgress = if (isPressed) 1f else 0f,
                                     )
                                     .clickable(
                                         interactionSource = interaction,
@@ -3252,7 +3241,9 @@ fun BottomSheetPlayer(
                     }
 
                     mediaMetadata?.let {
-                        controlsContent(it)
+                        CompositionLocalProvider(LocalAppBackdrop provides playerBackdrop) {
+                            controlsContent(it)
+                        }
                     }
 
                     Spacer(Modifier.height(if (useNewPlayerDesign) 30.dp else JUNOSpacing.xs))

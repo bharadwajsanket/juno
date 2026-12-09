@@ -57,6 +57,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bharadwaj.juno.music.R
 import bharadwaj.juno.music.ui.screens.OptionStats
+import bharadwaj.juno.music.ui.theme.GlassLevel
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
 
 @Composable
 fun <E> ChipsRow(
@@ -89,11 +91,13 @@ fun <E> ChipsRow(
                 label = "corner_radius"
             )
 
+            val chipShape = RoundedCornerShape(cornerRadius)
             FilterChip(
                 label = { Text(label, modifier = Modifier.padding(horizontal = 8.dp)) },
                 selected = isSelected,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = containerColor,
+                    containerColor = Color.Transparent,
+                    selectedContainerColor = Color.Transparent,
                 ),
                 onClick = { onValueUpdate(value) },
                 leadingIcon = if (isSelected) {
@@ -107,14 +111,20 @@ fun <E> ChipsRow(
                 } else {
                     null
                 },
-                shape = RoundedCornerShape(cornerRadius),
+                shape = chipShape,
                 border = null,
-                modifier = Modifier.animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
+                modifier = Modifier
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        )
                     )
-                )
+                    .liquidGlass(
+                        shape = chipShape,
+                        level = if (isSelected) GlassLevel.Secondary else GlassLevel.Subtle,
+                        surfaceTint = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else null,
+                    )
             )
         }
         Spacer(Modifier.width(6.dp))

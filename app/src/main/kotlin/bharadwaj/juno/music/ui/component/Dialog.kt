@@ -2,6 +2,7 @@
 
 package bharadwaj.juno.music.ui.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -68,7 +69,16 @@ fun DefaultDialog(
             modifier = Modifier.padding(24.dp),
             shape = AlertDialogDefaults.shape,
             color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation
+            tonalElevation = AlertDialogDefaults.TonalElevation,
+            border = BorderStroke(
+                width = 0.75.dp,
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.24f),
+                        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.04f),
+                    )
+                )
+            )
         ) {
             Column(
                 horizontalAlignment = horizontalAlignment,
