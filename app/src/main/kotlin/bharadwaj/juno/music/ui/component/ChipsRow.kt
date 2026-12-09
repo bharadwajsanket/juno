@@ -57,8 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import bharadwaj.juno.music.R
 import bharadwaj.juno.music.ui.screens.OptionStats
-import bharadwaj.juno.music.ui.theme.GlassLevel
-import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.lightweightSurface
 
 @Composable
 fun <E> ChipsRow(
@@ -97,7 +96,7 @@ fun <E> ChipsRow(
                 selected = isSelected,
                 colors = FilterChipDefaults.filterChipColors(
                     containerColor = Color.Transparent,
-                    selectedContainerColor = Color.Transparent,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
                 ),
                 onClick = { onValueUpdate(value) },
                 leadingIcon = if (isSelected) {
@@ -120,10 +119,8 @@ fun <E> ChipsRow(
                             stiffness = Spring.StiffnessMedium
                         )
                     )
-                    .liquidGlass(
+                    .lightweightSurface(
                         shape = chipShape,
-                        level = if (isSelected) GlassLevel.Secondary else GlassLevel.Subtle,
-                        surfaceTint = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else null,
                     )
             )
         }

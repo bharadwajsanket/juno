@@ -70,8 +70,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import bharadwaj.juno.music.ui.theme.GlassLevel
-import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.liquidGlass
+import bharadwaj.juno.music.ui.theme.JunoLiquidGlass.lightweightSurface
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
@@ -341,9 +340,9 @@ fun SearchScreen(
                         .padding(top = searchBarTopPadding)
                         .then(
                             if (!searchActive) {
-                                Modifier.liquidGlass(
+                                Modifier.lightweightSurface(
                                     shape = JUNOCorners.lg,
-                                    level = GlassLevel.Secondary,
+                                    pureBlack = pureBlack,
                                     isDark = pureBlack || androidx.compose.foundation.isSystemInDarkTheme(),
                                 )
                             } else {
